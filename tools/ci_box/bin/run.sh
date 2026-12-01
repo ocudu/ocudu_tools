@@ -71,7 +71,16 @@ for v in "${KEEP[@]}"; do
     [ -z "${!v:-}" ] || clean_env+=("$v=${!v}")
 done
 
-# One line per tool call while it runs; the full stream is kept as the transcript.
+# The full stream is kept as the transcript. Outside CI, one line per tool call while it runs: a CI job log is public.
+progress() {
+    if [ -n "${CI:-}" ]; then
+        cat > /dev/null
+    else
+        jq -r --unbuffered '
+            select(.type == "assistant") | .message.content[]? | select(.type == "tool_use")
+            | "  → \(.name) \(.input.command // .input.file_path // .input.skill // "" | tostring | .[:150])"' >&2
+    fi
+}
 set +e
 env -i "${clean_env[@]}" claude -p "$prompt" \
     --settings "$wf/settings.json" \
@@ -80,9 +89,7 @@ env -i "${clean_env[@]}" claude -p "$prompt" \
     --max-budget-usd "${AI_MAX_BUDGET_USD:-5}" \
     < /dev/null \
     | tee "$run_dir/transcript.jsonl" \
-    | jq -r --unbuffered '
-        select(.type == "assistant") | .message.content[]? | select(.type == "tool_use")
-        | "  → \(.name) \(.input.command // .input.file_path // .input.skill // "" | tostring | .[:150])"' >&2
+    | progress
 claude_rc=${PIPESTATUS[0]}
 set -e
 

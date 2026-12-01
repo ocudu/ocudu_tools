@@ -59,6 +59,7 @@ include:
   artifacts:
     paths:
       - ci_box_results/
+    access: developer
     when: always
     expire_in: 30 days
 

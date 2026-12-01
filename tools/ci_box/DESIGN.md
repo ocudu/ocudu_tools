@@ -75,7 +75,8 @@ run.sh <workflow> <url> [--post] [--out DIR]
 4. **The model.** It runs
    `claude -p <prompt> --settings settings.json --permission-mode dontAsk --output-format stream-json`.
    - The run is bounded by `--max-budget-usd` (`AI_MAX_BUDGET_USD`, default 5) and the job timeout.
-   - The log shows one line per tool call. The full stream is saved as `transcript.jsonl`.
+   - Outside CI, the log shows one line per tool call; a CI job log is public. The full stream is saved as
+     `transcript.jsonl`.
    - `summary.json` gets the run's turns, cost, duration and error flag.
 5. **post.sh**, in the same clean environment, with `--post` only if run.sh was given it.
 
@@ -227,8 +228,8 @@ Each run directory has:
 - `summary.json`: turns, cost, duration and error flag;
 - the workflow's output, plus what was or would be written (e.g. `actions.json`).
 
-The job log shows one line per tool call, the run summary, and the workflow's own summary (a table, then the list of
-writes). In CI the run directory is the job artifact.
+The job log shows the run summary and the workflow's own summary (a table, then the list of writes); run locally, one
+line per tool call too. In CI the run directory is the job artifact, for developers only.
 
 ## Adding a workflow
 

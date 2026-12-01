@@ -8,6 +8,8 @@ import re
 import urllib.error
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
 
 # Hidden markers of the triage thread, its replies, and how a reply carries its failures.
 THREAD_MARKER = "<!-- ocudu-ai-triage -->"
@@ -128,6 +130,24 @@ def project_path(project: str | int) -> str:
 
 def strip_ansi(text: str) -> str:
     return _ANSI_RE.sub("", text)
+
+
+_TRACE_PREFIX_RE = re.compile(r"^\d{4}-\d\d-\d\dT[\d:.]+Z [0-9a-f]{2}[OE]\+? ?")
+_SECTION_RE = re.compile(r"section_(?:start|end):\d+:\S+")
+_AFTER_SCRIPT_RE = re.compile(r"section_start:\d+:after_script")
+
+
+def trace_tail(text: str, lines: int = 300, width: int = 250) -> str:
+    """The end of a job's log as a person reads it: no ANSI codes, timestamps or section markers, cut before the
+    `after_script` cleanup, each line clipped to `width`."""
+    after = _AFTER_SCRIPT_RE.search(text)
+    raw = text[:after.start() if after else len(text)].split("\n")[-2 * lines:]
+    out = []
+    for line in raw:
+        line = _TRACE_PREFIX_RE.sub("", strip_ansi(line).rstrip("\r")).rsplit("\r", 1)[-1]
+        if not _SECTION_RE.search(line):
+            out.append(line if len(line) <= width else line[:width] + "…")
+    return "\n".join(out[-lines:])
 
 
 _FAILED_CASES_QUERY = """
@@ -270,8 +290,23 @@ def triage_occurrences(client: Client, issue: dict, discussions: list[dict] | No
     return occurrences[:MAX_TRIAGE]
 
 
-def parse_ref(ref: str) -> tuple[str, int]:
+def triage_history(client: Client, group: str, closed_days: int = 60) -> list[dict]:
+    """The `bug::ci` issues of `group`, open or closed in the last `closed_days`, each with `triage`: the failures
+    earlier triages matched to it. Confidential issues are left out."""
+    path = f"groups/{group.replace('/', '%2F')}/issues"
+    params = {"labels": "bug::ci", "confidential": "false", "per_page": 100}
+    since = (datetime.now(timezone.utc) - timedelta(days=closed_days)).isoformat()
+    raw = client.get_all(path, {**params, "state": "opened"})
+    raw += client.get_all(path, {**params, "state": "closed", "updated_after": since})
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        triage = list(pool.map(lambda i: triage_occurrences(client, i), raw))
+    return [{"ref": i["references"]["full"], "state": i["state"], "triage": t} for i, t in zip(raw, triage)]
+
+
+def parse_ref(ref: str, group: str = "ocudu") -> tuple[str, int]:
+    """(project path, iid). A project without its group (`ocudu_infra_srs#167`) is taken to be in `group`."""
     m = REF_RE.match(ref.strip())
     if not m:
         raise ValueError(f"Not an issue reference: {ref!r} (expected group/project#iid or an issue URL)")
-    return m.group(1), int(m.group(2))
+    project = m.group(1)
+    return (project if "/" in project else f"{group}/{project}"), int(m.group(2))

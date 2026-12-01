@@ -7,12 +7,12 @@ description: >
   failure", "check this run", or any GitLab URL containing /pipelines/ or /-/jobs/ under gitlab.com/ocudu.
 argument-hint: <gitlab-pipeline-or-job-url>
 arguments: [url]
-version: 0.2.0
+version: 0.3.0
 user-invocable: true
 context: inline
 license: BSD-3-Clause-Open-MPI
 compatibility: Requires python3 (stdlib only) and jq. Set GITLAB_TOKEN to a personal access token with read_api scope for gitlab.com/ocudu.
-allowed-tools: Bash(python3 *ci-triage*), Bash(jq *), Read(//tmp/triage/**), Edit(//tmp/triage/**)
+allowed-tools: Bash(python3 *ci-triage*), Bash(jq *), Read(//tmp/triage/**), Grep(//tmp/triage/**), Edit(//tmp/triage/**)
 ---
 
 # CI Job Failure Triage
@@ -30,9 +30,9 @@ happened.
 > **Prerequisites:** `python3` (stdlib only), `jq`. Set `GITLAB_TOKEN` to a token with `read_api` scope.
 
 > **Tool constraint:**
-> - **`/tmp/triage/` paths**: use the `Read` and `Write` tools exclusively. Never run any bash command (`cat`, `ls`,
->   `jq`, `grep`, `tail`, or anything else) on paths under `/tmp/triage/` — every new directory triggers a
->   permission prompt.
+> - **`/tmp/triage/` paths**: use the `Read`, `Grep` and `Write` tools exclusively. Never run any bash command
+>   (`cat`, `ls`, `jq`, `grep`, `tail`, or anything else) on paths under `/tmp/triage/` — every new directory
+>   triggers a permission prompt.
 > - **GitLab data**: only through this skill's scripts; their JSON is the tool result, already in context.
 > - **`jq`**: only on piped script output, e.g. `python3 .../query_issues.py ... | jq '.issues[].title'`.
 > - Never use `curl`, `wget`, `glab`, or direct HTTP calls. Never use inline `python3 -c`.
@@ -63,11 +63,14 @@ failures that are likely one problem, saves the groups to `<output_dir>/groups.j
     {"id": "G1", "signature": "arm_neon.h:N:N: runtime error: store to misaligned address ADDR for type 'uintN_t' ...",
      "count": 284, "jobs": [{"name": "sanitizers arm neon: [...]", "allow_failure": false, "via": null}, ...],
      "tests": ["ofh_iq_compression_test/...", "..."], "more_tests": 137,
+     "seen": [{"issue": "ocudu/ocudu#962", "state": "opened", "match": "signature", "runs": 4, "last": "2026-11-28"}],
      "example": {"id": "F4", "output": "/tmp/triage/123/456/tests/1.txt", "trace": "/tmp/triage/123/456/trace.txt",
-                 "artifacts": ["..."], "recent_failures": {"count": 10, "branch": "dev"}}},
+                 "trace_tail": "/tmp/triage/123/456/trace_tail.txt", "artifacts": ["..."],
+                 "recent_failures": {"count": 10, "branch": "dev"}}},
     {"id": "G2", "signature": null, "count": 1, "jobs": [{"name": "build", "via": "trigger deploy", ...}],
      "tests": [], "more_tests": 0, "failures": ["F2"],
-     "example": {"id": "F2", "output": null, "trace": "/tmp/triage/124/457/trace.txt", ...}}
+     "example": {"id": "F2", "output": null, "trace": "/tmp/triage/124/457/trace.txt",
+                 "trace_tail": "/tmp/triage/124/457/trace_tail.txt", ...}}
   ]
 }
 ```
@@ -76,12 +79,17 @@ failures that are likely one problem, saves the groups to `<output_dir>/groups.j
   numbers replaced), in any job; failures without a recognised error line are grouped by job and test suite.
 - An E2E (pytest) test is a group of its own: a test is a scenario, and the same failed criterion in another
   scenario may be another problem. Give several such groups the same issue when they are one.
-- A failed job with no failing test in its report (build, setup) is a group of its own, with `example.output: null`.
+- A failed job with no failing test in its report (build, setup) has `example.output: null`. It is grouped by the
+  error line that ended its log (`signature`), in any job; with no recognised error line, it is a group of its own.
 - `infra` is set when the runner or the cluster failed it, not the code: GitLab failed the job for a reason other
-  than its script (`runner_system_failure`, `stuck_or_timeout_failure`...), or the output has a known cluster error
-  (`k8s: not enough resources`, `k8s: pod not created`...). Such groups are decided `Infra` automatically and never
+  than its script (`runner_system_failure`, `stuck_or_timeout_failure`...), or the output or the test's own logs have
+  a known cluster or lab error (`k8s: not enough resources`, `k8s: pod not created`, `lab: SDR not found`,
+  `lab: Android UE not found`...). Such groups are decided `Infra` automatically and never
   matched to issues; skip them, or only give a better `key_error` (Step 4). If another group is plainly a cluster
   problem too, decide it normally and say so in `reason`: the pattern list is where to add it.
+- `seen`: the issues earlier triages matched this group's failures to, by the same `signature` (`match:
+  signature`), else the same job and test (`match: test`, weaker: a test can fail for several reasons). Signature
+  matches first, then open issues, then the most recent. Up to 3; empty for a group never triaged before.
 - `failures` lists the group's failure IDs when there are 10 or fewer; `groups.json` has them all, and `fetch.json`
   every failure's detail. You rarely need either.
 - `job.via` names the trigger job of a downstream pipeline. A job allowed to fail is triaged like any other.
@@ -98,8 +106,9 @@ The issues query returns `{"issues": [...], "total": N}`. Each issue has `ref` (
 ## Step 2 — Read each group
 
 `Read` the group's `example.output`: one test's own output, from the test report. For a job failure
-(`output: null`), `Read` its `trace`: start with the last 200 lines (`offset=-200`), and ignore everything after a
-line containing `section_start` and `after_script` (cleanup noise). Read more around error markers only if needed.
+(`output: null`), `Read` its `trace_tail`: the last 300 lines of the log before the `after_script` cleanup, without
+timestamps or color codes. `trace` is the raw log, often megabytes: never `Read` it whole (`Read` has no negative
+`offset`). Only if the tail is not enough, `Grep` `trace` for the error and `Read` around the line it gives.
 
 **Formats:**
 
@@ -132,26 +141,28 @@ more of its failures from `fetch.json` and decide those apart (Step 4).
 
 ### 3a — Candidates
 
-1. **Earlier occurrences** — an issue whose `triage` already lists the same job, test and key error (volatile parts
-   aside: addresses, IDs, timestamps, slot numbers) is a High candidate.
+1. **Earlier occurrences** — the group's `seen`: a `match: signature` issue is a High candidate; a `match: test` one
+   is High only if its `triage` shows the same key error (volatile parts aside: addresses, IDs, timestamps, slot
+   numbers). Not picking a `signature` match needs a reason in `reason`.
 2. **Open `bug::ci` issues** (in context, no command) — High: suite or test name, or the exact error phrase, in the
    **title**; Medium: key error phrase or component in the **description**. Prefer more recent `updated_at`.
 3. **All open issues**, any label — only if no High candidate yet:
 
    ```bash
-   python3 ${CLAUDE_SKILL_DIR}/scripts/query_issues.py --group ocudu --state opened --search "KEYWORD" --per-page 30
+   python3 ${CLAUDE_SKILL_DIR}/scripts/query_issues.py --group ocudu --state opened --search "KEYWORD" "KEYWORD 2" --per-page 30 --brief
    ```
 
 4. **Closed `bug::ci` issues** — only if still nothing:
 
    ```bash
-   python3 ${CLAUDE_SKILL_DIR}/scripts/query_issues.py --group ocudu --labels "bug::ci" --state closed --search "KEYWORD" --per-page 30
+   python3 ${CLAUDE_SKILL_DIR}/scripts/query_issues.py --group ocudu --labels "bug::ci" --state closed --search "KEYWORD" "KEYWORD 2" --per-page 30 --brief
    ```
 
 Keywords (2–4 per group), one word or a short phrase each: GitLab matches whole words in titles and descriptions, so
 `coverage.uplink` finds nothing where `coverage` finds "RLFs in coverage test". Use words of the suite param
 (`coverage`, `inter_du_ho`, `bands`), of the symptom (`RLF`, `CRC KOs`), component labels (`CU-CP`, `open5gs`) and
-the failed criterion (`Error Indications`).
+the failed criterion (`Error Indications`). Give them all in one `--search`: an issue matching any is listed once.
+`--brief` prints `total: N` and one `<ref> [<state>] <title>` line per issue; drop it to read descriptions.
 
 ### 3b — Read the notes of the top candidates
 
@@ -162,7 +173,8 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/get_issue.py ocudu/ocudu#990 ocudu/ocudu#985
 ```
 
 It prints `{"issues": [...]}`, each issue with its `notes` (newest first) and `triage` (earlier occurrences, also for
-closed issues).
+closed issues). A reference without its group (`ocudu_infra_srs#167`) is taken to be in `ocudu`. For many issues, keep
+the output small with `--max-notes 5 --note-chars 400`; never redirect it to a file.
 
 Notes hold root causes, "same as #123", "not this one, see #456", job links, and human replies to earlier triages in
 the issue's `AI triage` thread. Use them to confirm, re-rank or rule out candidates. A human saying an earlier match
@@ -172,17 +184,24 @@ the top candidates of all failures and make one call.
 ### 3c — Decide
 
 - **One issue per failure.** When several candidates are plausible (a test that fails for several known reasons),
-  pick the most likely one and list the others as `alternatives`. Never more than one issue for one failure.
+  pick the most likely one, decide `Check` and list the others as `alternatives`. Never more than one issue for one
+  failure. `Matched` and `No match` have no `alternatives`: name a near miss in `reason`, or in `related`.
 - **A different key error is a different issue.** Same test, but a key error that doesn't match what the candidate
   describes or what its earlier occurrences show: `No match`, with `related` set to that candidate.
 - **A test's history is not evidence by itself.** Earlier occurrences of the same test count only if their key error
   matches this one; a test that failed for this issue before can fail for another reason today.
+- **The same symptom in another test is a candidate.** Before a decision that opens an issue, check the `triage` of
+  the open issues in context for the same failed criterion and first error, in any test: match it, or set `related`
+  to it and say in `reason` why it differs.
 - **Verdicts:**
   - `Matched` — you are confident it is this issue.
   - `Check` — plausible but uncertain: the best of the candidates; say why in `reason` and give `alternatives`.
   - `No match` — nothing plausible. A new issue is opened for it; failures that belong in the same new issue (same
     job and key error) share a `new_issue` key.
-- Closed issues are valid picks; reopening or opening a related issue is decided by the posting script, not here.
+- **Closed issues are valid picks, after reading them.** `Matched` on a closed issue reopens it, so read it first with
+  `get_issue.py`: a fix in its notes and the same failure now is a regression, `Matched`; closed as not a bug, not
+  reproducible or out of scope, it is not this failure's issue. An issue closed as a duplicate or moved is followed
+  to its target by the posting script.
 
 ## Step 4 — Write `decisions.json`
 
@@ -220,6 +239,9 @@ is part of the problem; no job or test names, numbers, paths or log details: `UE
 `SMF NGAP error on PDU session setup`. The test is appended when it fits (`… - ping.drx`). Decisions sharing a
 `new_issue` use the first one's.
 
+A `Check` whose `issue` is closed also opens a new issue, related to it: give it a `title` and `cause` too, as for
+`No match`. Without a title, the key error is used, which makes a poor one.
+
 A `No match` also says where the problem is, in `cause`, which picks the project the new issue is opened in:
 
 - `code` (default): the OCUDU code under test misbehaved. Opened in the issue project (`ocudu/ocudu`). In an E2E test
@@ -227,8 +249,10 @@ A `No match` also says where the problem is, in `cause`, which picks the project
   OCUDU binaries.
 - `test`: the job's own project is at fault, not the code it tests: its framework, configs, scripts or setup.
   Opened in that project (the failure's `job.project`). For `ocudu_infra_srs`: a Retina exception or traceback in
-  Python, a broken test or config, an agent or deployment error that is not a pod or runner failure. For other
-  projects, the same idea: a failure in the project's own code rather than in OCUDU's.
+  Python, a broken test or config, an agent or deployment error that is not a pod or runner failure, and a crash or
+  failed start of the test tooling (Amarisoft UE simulator, a Retina agent, the UE or 5GC tooling) with no
+  gNB, CU or DU error that explains it. For other projects, the same idea: a failure in the project's own code
+  rather than in OCUDU's.
 
 When unsure, use `code`. In jobs of `ocudu/ocudu` itself both are the same project. Decisions sharing a `new_issue`
 must share the `cause` too.

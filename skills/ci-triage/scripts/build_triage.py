@@ -24,12 +24,13 @@ decision for that failure:
       "verdict": "Matched | Check | No match | Infra",   # Infra: only, and always, for groups marked infra
       "issue": "group/project#iid",              # null for No match
       "reason": "one line: why this issue",
-      "alternatives": [{"issue": "group/project#iid", "reason": "..."}],   # Check only
+      "alternatives": [{"issue": "group/project#iid", "reason": "..."}],   # Check only; ignored elsewhere
       "related": "group/project#iid",            # optional: a new issue links to it
       "new_issue": "A",                          # No match only: decisions with the same key share one new issue
-      "title": "UE->5GC ping fails",            # No match only: the new issue's title, the problem, not the job
-      "cause": "code | test"                    # No match only (default code): where the new issue is opened, in the
-                                                # issue project (code under test) or the job's project (the test)
+      "title": "UE->5GC ping fails",            # No match, and Check (for the new issue opened when its issue is
+                                                # closed): the new issue's title, the problem, not the job
+      "cause": "code | test"                    # No match and Check (default code): where a new issue is opened, in
+                                                # the issue project (code under test) or the job's project (the test)
     },
     "F7": {"...": "same fields, for failure F7 only"}
   }
@@ -130,15 +131,16 @@ def validate(fetched: dict, decisions: dict) -> list[str]:
         for alt in d.get("alternatives") or []:
             _check_ref(errors, key, "alternatives[].issue", alt.get("issue"))
 
-        if verdict == "No match":
-            if d.get("issue"):
-                errors.append(f"{key}: No match has no issue; use related to link one")
+        if verdict in ("No match", "Check"):
             title = (d.get("title") or "").strip()
-            if not title or len(title) > _MAX_TITLE:
-                errors.append(f"{key}: No match needs a title of up to {_MAX_TITLE} characters, got {len(title)}")
+            if len(title) > _MAX_TITLE or (verdict == "No match" and not title):
+                errors.append(f"{key}: {verdict} needs a title of up to {_MAX_TITLE} characters, got {len(title)}")
             cause = d.get("cause") or "code"
             if cause not in CAUSES:
                 errors.append(f"{key}: cause must be one of {list(CAUSES)}, got {cause!r}")
+        if verdict == "No match":
+            if d.get("issue"):
+                errors.append(f"{key}: No match has no issue; use related to link one")
             projects = {f["job"]["project"] for f in fetched["failures"]
                         if f["id"] == key or (f["group"] == key and f["id"] not in given)}
             if cause == "test" and len(projects) > 1:
@@ -154,12 +156,8 @@ def validate(fetched: dict, decisions: dict) -> list[str]:
                 errors.append(f"{key}: {verdict} needs an issue")
             if d.get("new_issue"):
                 errors.append(f"{key}: new_issue is only for No match")
-            if d.get("title"):
-                errors.append(f"{key}: title is only for No match")
-            if d.get("cause"):
-                errors.append(f"{key}: cause is only for No match")
-        if verdict != "Check" and d.get("alternatives"):
-            errors.append(f"{key}: alternatives are only for Check")
+            if verdict == "Matched" and (d.get("title") or d.get("cause")):
+                errors.append(f"{key}: title and cause are only for No match and Check")
     return errors
 
 
@@ -170,6 +168,7 @@ def _excerpt(decision: dict) -> str:
 
 def build(fetched: dict, decisions: dict) -> dict:
     given = decisions["decisions"]
+    signatures = {g["id"]: g.get("signature") for g in fetched["groups"]}
     failures = []
     for f in fetched["failures"]:
         key = f["id"] if f["id"] in given else f["group"]
@@ -180,16 +179,17 @@ def build(fetched: dict, decisions: dict) -> dict:
             "decision": key,
             "job": f["job"],
             "test": f.get("test"),
+            "signature": signatures.get(f["group"]),
             "error_type": d["error_type"],
             "key_error": d["key_error"].strip(),
             "excerpt": _excerpt(d),
             "verdict": d["verdict"],
             "issue": d.get("issue") and {"ref": d["issue"], "reason": d.get("reason", "")},
-            "alternatives": d.get("alternatives") or [],
+            "alternatives": (d.get("alternatives") or []) if d["verdict"] == "Check" else [],
             "related": d.get("related"),
             "new_issue": (d.get("new_issue") or key) if d["verdict"] == "No match" else None,
             "title": (d.get("title") or "").strip() or None,
-            "cause": (d.get("cause") or "code") if d["verdict"] == "No match" else None,
+            "cause": (d.get("cause") or "code") if d["verdict"] in ("No match", "Check") else None,
             "recent_failures": f.get("recent_failures"),
         })
     return {"pipeline": fetched["pipeline"], "failures": failures}

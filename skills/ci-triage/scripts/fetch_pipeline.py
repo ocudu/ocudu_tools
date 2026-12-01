@@ -25,6 +25,7 @@ Output layout:
       fetch.json          # what is printed to stdout
       <job_id>/
         trace.txt         # raw job log
+        trace_tail.txt    # its last 300 lines before after_script, cleaned
         artifacts/...     # known log files from the job's artifacts
         tests/<n>.txt     # output of each failing test, ANSI codes stripped
 """
@@ -38,7 +39,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import remote_zip
-from gitlab_api import Client, GitLabError, failed_test_cases, pipeline_tree, project_path, strip_ansi
+from gitlab_api import (Client, GitLabError, failed_test_cases, pipeline_tree, project_path, strip_ansi,
+                        trace_tail)
 
 # https://gitlab.example.com/group/sub/project/-/jobs/123
 # https://gitlab.example.com/group/sub/project/-/pipelines/123
@@ -148,14 +150,15 @@ def _fetch_job(client: Client, node: dict, job: dict, has_failed_tests: bool, pi
     job_dir.mkdir(exist_ok=True)
     log(f"  [{job['id']}] {job['name']} ...")
 
-    def get_trace() -> str | None:
+    def get_trace() -> tuple[str | None, str | None]:
         try:
             text = client.get_raw(f"{project_path(proj)}/jobs/{job['id']}/trace").decode(errors="replace")
         except GitLabError as exc:
             log(f"    trace: skipped ({exc})")
-            return None
+            return None, None
         (job_dir / "trace.txt").write_text(text, encoding="utf-8")
-        return str(job_dir / "trace.txt")
+        (job_dir / "trace_tail.txt").write_text(trace_tail(text), encoding="utf-8")
+        return str(job_dir / "trace.txt"), str(job_dir / "trace_tail.txt")
 
     # The test report is slow to load (seconds for a 12k-test suite): trace and archive index meanwhile.
     with ThreadPoolExecutor(max_workers=2) as pool:
@@ -163,11 +166,11 @@ def _fetch_job(client: Client, node: dict, job: dict, has_failed_tests: bool, pi
         remote_future = pool.submit(_open_artifacts, client, proj, job["id"])
         cases = failed_test_cases(client, proj, pid, [job["id"]]) if has_failed_tests else []
         artifacts = _extract_artifacts(remote_future.result(), job_dir, [c["name"] for c in cases])
-        trace = trace_future.result()
+        trace, tail = trace_future.result()
 
     if not cases:
-        return [{"job": info, "test": None, "output": None, "trace": trace, "artifacts": artifacts,
-                 "recent_failures": None}]
+        return [{"job": info, "test": None, "output": None, "trace": trace, "trace_tail": tail,
+                 "artifacts": artifacts, "recent_failures": None}]
     (job_dir / "tests").mkdir(exist_ok=True)
     failures = []
     for n, case in enumerate(cases, 1):
@@ -180,6 +183,7 @@ def _fetch_job(client: Client, node: dict, job: dict, has_failed_tests: bool, pi
             "test": case["name"],
             "output": str(out),
             "trace": trace,
+            "trace_tail": tail,
             "artifacts": _artifacts_of(artifacts, case["name"]),
             "recent_failures": {"count": recent["count"], "branch": recent["baseBranch"]} if recent else None,
         })

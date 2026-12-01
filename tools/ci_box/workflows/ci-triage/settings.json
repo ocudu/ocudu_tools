@@ -6,6 +6,7 @@
       "Bash(python3 /opt/ocudu_tools/skills/ci-triage/scripts/*)",
       "Bash(jq *)",
       "Read(//tmp/triage/**)",
+      "Grep(//tmp/triage/**)",
       "Edit(//tmp/triage/**)",
       "Read(//home/ai/.claude/skills/**)",
       "Read(//opt/ocudu_tools/skills/**)"

@@ -15,8 +15,9 @@ GitLab either way: issue states, triage threads, the issue template.
 Per failure:
   Matched, issue open      reply in the issue's triage thread
   Matched, issue closed    reopen, then reply (an issue closed after the pipeline started counts as open)
+  Any, issue a duplicate   as above, for the issue it duplicates or was moved to
   Check, issue open        reply, marked uncertain, with the alternatives
-  Check, issue closed      new issue, related to the closed one
+  Check, issue closed      new issue, related to the closed one, opened as for No match
   No match                 new issue (related to `related` if set); failures with the same new_issue key share it.
                            Opened in --issue-project for cause code (the code under test), in the job's project for
                            cause test (its framework or setup), with that project's triage template, else a default
@@ -42,7 +43,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "skills" / "ci-tria
 
 from build_triage import recent_text  # noqa: E402
 from gitlab_api import (  # noqa: E402
-    THREAD_MARKER, Client, GitLabError, encode_run_marker, project_path, triage_runs, triage_thread,
+    THREAD_MARKER, Client, GitLabError, encode_run_marker, parse_ref, project_path, triage_runs, triage_thread,
 )
 
 TEMPLATE_PATH = ".gitlab/issue_templates/triage.md"
@@ -53,7 +54,6 @@ THREAD_HEADER = (
     "Failures of scheduled pipelines matched to this issue are added as replies to this thread. "
     "Reply here if a match is wrong; the next triage reads the replies."
 )
-_REF_RE = re.compile(r"^(.+)#(\d+)$")
 _MAX_TITLE = 120
 _RECENT_NEW_ISSUE = timedelta(days=2)
 CI_LABEL = "bug::ci"
@@ -90,22 +90,18 @@ def tests_label(tests: list[str]) -> str:
 
 
 def issue_title(failures: list[dict]) -> str:
-    """<problem> - <test>, the test left out when it doesn't fit."""
+    """<problem> - <test>, the test left out when it doesn't fit or the problem already names it."""
     first = failures[0]
     title = first.get("title") or first["key_error"]
-    where = " - " + tests_label([short_test(f) for f in failures])
+    label = tests_label([short_test(f) for f in failures])
+    where = "" if title.endswith(label) else " - " + label
     if len(title) + len(where) <= _MAX_TITLE:
         return title + where
     return title if len(title) <= _MAX_TITLE else title[:_MAX_TITLE - 1].rstrip() + "…"
 
 
-def split_ref(ref: str) -> tuple[str, int]:
-    m = _REF_RE.match(ref)
-    return m.group(1), int(m.group(2))
-
-
 def short_ref(ref: str, home: str) -> str:
-    project, iid = split_ref(ref)
+    project, iid = parse_ref(ref)
     return f"#{iid}" if project == home else ref
 
 
@@ -154,7 +150,8 @@ def failures_table(failures: list[dict], home: str) -> list[str]:
 def reply_body(pipeline: dict, failures: list[dict], home: str, action: str = "reply") -> str:
     """action: what this pipeline did to the issue, kept in the marker: new, reopen or reply."""
     date = (pipeline.get("created_at") or "")[:10]
-    occurrences = [{"job": f["job"]["name"], "test": f["test"], "key_error": f["key_error"]} for f in failures]
+    occurrences = [{"job": f["job"]["name"], "test": f["test"], "key_error": f["key_error"],
+                    **({"signature": f["signature"]} if f.get("signature") else {})} for f in failures]
     marker = encode_run_marker({
         "pipeline": pipeline["id"],
         "date": date,
@@ -226,16 +223,32 @@ class Planner:
 
     def issue(self, ref: str) -> dict:
         if ref not in self._issues:
-            project, iid = split_ref(ref)
+            project, iid = parse_ref(ref)
             self._issues[ref] = self.client.get(f"{project_path(project)}/issues/{iid}")
         return self._issues[ref]
 
     def thread(self, ref: str) -> dict | None:
         if ref not in self._discussions:
-            project, iid = split_ref(ref)
+            project, iid = parse_ref(ref)
             self._discussions[ref] = triage_thread(
                 self.client.get_all(f"{project_path(project)}/issues/{iid}/discussions"))
         return self._discussions[ref]
+
+    def successor(self, ref: str) -> str:
+        """The issue a closed issue was marked a duplicate of or moved to, followed to the end; else the issue."""
+        for _ in range(5):
+            issue = self.issue(ref)
+            duplicate = (issue.get("_links") or {}).get("closed_as_duplicate_of")
+            if duplicate:
+                target = self.client.get(duplicate.split("/api/v4/", 1)[1])
+                ref = target["references"]["full"]
+                self._issues.setdefault(ref, target)
+            elif issue.get("moved_to_id"):
+                ref = self.client.graphql("query($id: IssueID!) { issue(id: $id) { reference(full: true) } }",
+                                          {"id": f"gid://gitlab/Issue/{issue['moved_to_id']}"})["issue"]["reference"]
+            else:
+                return ref
+        return ref
 
     def closed_before_pipeline(self, ref: str) -> bool:
         """Closed before the pipeline started. Closed later, the failure predates the close (and maybe the fix), so
@@ -277,10 +290,10 @@ class Planner:
             if f["verdict"] == "Infra":
                 continue
             if f["issue"]:
-                ref = f["issue"]["ref"]
+                ref = self.successor(f["issue"]["ref"])
                 closed = self.closed_before_pipeline(ref)
                 if f["verdict"] == "Check" and closed:
-                    new.setdefault((f"check:{ref}", split_ref(ref)[0]), []).append({**f, "related": ref})
+                    new.setdefault((f"check:{ref}", self.new_issue_project(f)), []).append({**f, "related": ref})
                     continue
                 if closed:
                     reopen.add(ref)
@@ -368,14 +381,14 @@ def execute(client: Client, actions: list[dict], log) -> list[dict]:
             a["result"] = issue["web_url"]
             log(f"created {issue['web_url']}")
             continue
-        project, iid = split_ref(ref)
+        project, iid = parse_ref(ref)
         base = f"{project_path(project)}/issues/{iid}"
         if a["action"] == "reopen":
             client.put(base, {"state_event": "reopen"})
         elif a["action"] == "label":
             client.put(base, {"add_labels": a["label"]})
         elif a["action"] == "link":
-            target_project, target_iid = split_ref(a["related"])
+            target_project, target_iid = parse_ref(a["related"])
             target = client.get(f"{project_path(target_project)}/issues/{target_iid}")
             client.post(f"{base}/links", {"target_project_id": target["project_id"],
                                           "target_issue_iid": target_iid, "link_type": "relates_to"})
