@@ -89,6 +89,33 @@ def anchor(note):
     return f"{path}:{line}" if line else path
 
 
+# Machine-generated markup in bot comments that carries no review content.
+HTML_COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
+# Innermost <details> block; bots nest them, so it is applied until stable.
+DETAILS = re.compile(r"<details>(?:(?!<details>).)*?</details>", re.DOTALL)
+# A shell script a bot ran while verifying a thread, with its output size.
+SCRIPT_RUN = re.compile(
+    r"Script executed:\s*```.*?```\s*(?:Length of output: \d+\s*)?(?:---\s*)?",
+    re.DOTALL,
+)
+NOISE_LINE = re.compile(
+    r"^\s*(?:<a href=.*|<sub>.*</sub>|Thanks? (?:you )?for using .*|_Source: .*_|Review thread resolved\.|---"
+    r"|\*\*Actionable comments posted.*\*\*)\s*$",
+    re.MULTILINE,
+)
+
+
+def clean(body):
+    """`body` without bot markup, status lines and verification scripts."""
+    body = HTML_COMMENT.sub("", body or "")
+    previous = None
+    while previous != body:
+        previous, body = body, DETAILS.sub("", body)
+    body = SCRIPT_RUN.sub("", body)
+    body = NOISE_LINE.sub("", body)
+    return re.sub(r"\n{3,}", "\n\n", body).strip()
+
+
 def one_line(body):
     return re.sub(r"\s+", " ", (body or "").strip())
 
@@ -97,7 +124,12 @@ def digest(discussions):
     """Human threads, unresolved first, each as a dict of what to show."""
     threads = []
     for discussion in discussions:
-        notes = [n for n in discussion.get("notes", []) if not n.get("system")]
+        notes = [
+            {**n, "body": clean(n.get("body"))}
+            for n in discussion.get("notes", [])
+            if not n.get("system")
+        ]
+        notes = [n for n in notes if n["body"]]
         if not notes:
             continue
         head = notes[0]
