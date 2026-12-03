@@ -12,6 +12,8 @@
 - Wraparound of sequence numbers and slot/frame counters.
 - A new field touched from more than one thread or callback context without
   its neighbours' synchronization.
+- A regression claim quotes the old behaviour from the diff's removed lines or
+  the base file.
 
 ## OCUDU C++ conventions
 
