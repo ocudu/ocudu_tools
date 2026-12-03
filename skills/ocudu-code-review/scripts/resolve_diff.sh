@@ -247,17 +247,18 @@ case "$kind" in
         ;;
     mr)
         # GitLab exposes every MR head under refs/merge-requests/<iid>/head,
-        # so no API token is needed.
+        # so no API token is needed. The forced refspec follows force-pushes
+        # to the MR, which would otherwise be rejected as non-fast-forward.
         tip="refs/ocudu-code-review/mr-${mr_iid}"
         prune_old_reviews
         touch "${state_dir}/mr-${mr_iid}.stamp"
-        if ! git fetch --quiet origin "refs/merge-requests/${mr_iid}/head:${tip}"; then
+        if ! fetch_err=$(git fetch --quiet origin "+refs/merge-requests/${mr_iid}/head:${tip}" 2>&1 >/dev/null); then
             want=$(mr_project "$target")
             want="${want//%2F//}"
             have=$(remote_project "$(git remote get-url origin 2>/dev/null)")
             [ "$have" = "$want" ] ||
                 die "could not fetch MR !${mr_iid}: origin is ${have:-unset} but the MR is in ${want}"
-            die "could not fetch MR !${mr_iid} from origin"
+            die "could not fetch MR !${mr_iid} from origin (${fetch_err%%$'\n'*})"
         fi
         diff_args=(diff "${base}...${tip}")
         ;;
