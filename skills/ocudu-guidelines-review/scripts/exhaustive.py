@@ -62,12 +62,13 @@ VAGUE = {"clean", "ok", "n/a", "na", "none", "no issues", "no issue", "nothing",
          "not applicable", "fine", "checked", "nothing found", "no findings", "all good", "compliant"}
 MIN_EXAMINED = 25
 MIN_NOTE = 15
+MIN_EVIDENCE = 30
 STATUSES = ("fixed", "report-only", "rejected")
 
 # Guide sections every fixer gets, whether or not a finding of its batch is about them: the rules that code added by a
 # fix most often breaks. REVIEW_FIX_ALWAYS (headings separated by "|") overrides; matched by prefix, case-insensitive.
 DEFAULT_FIX_ALWAYS = ("Const Correctness|Naming Conventions|Function signatures|Passing input parameters|Magic numbers|"
-                      "Use `[[nodiscard]]`")
+                      "Use `[[nodiscard]]`|Use of designated initializers")
 
 
 def die(msg):
@@ -491,6 +492,10 @@ def fix_brief(d, review, plan, bid, findings):
         "contains, and keep out what one of them excludes (e.g. a \"const-free\" local stays without `const`).",
         "- Code you write or change is itself subject to every rule of the guide sections below, not only to the one "
         "that made you touch it. Before you finish, read every line you added against those sections.",
+        "- For every finding you mark `fixed`, put in `evidence` the lines of the file, copied verbatim, that now "
+        "remove the problem the finding describes (a few lines: the new code, not a description of it). The checker "
+        "rejects evidence that is not in the file. If you cannot quote code that fixes it, it is not fixed: use "
+        "`rejected` with the rule that exempts it, or finish the fix.",
         "- When a fix needs a choice (a name, how to split parameters, a doc sentence), follow the conventions of the "
         "surrounding module and record the choice in `choice`.",
         "- Every finding gets a status:",
@@ -516,7 +521,8 @@ def fix_brief(d, review, plan, bid, findings):
     lines += guide_text([by_id[sid] for sid in sorted(wanted, key=lambda i: int(i[1:]))])
     example = {
         "batch": bid,
-        "results": [{"id": findings[0]["id"], "status": "fixed", "note": "", "choice": "<a choice made, or empty>"}],
+        "results": [{"id": findings[0]["id"], "status": "fixed", "note": "", "choice": "<a choice made, or empty>",
+                     "evidence": "<verbatim lines now in the file that fix it>"}],
         "outside_edits": [{"path": "<another file>", "why": "<what it needs and which finding requires it>"}],
     }
     lines += [
@@ -595,6 +601,11 @@ def cmd_review(d, args):
 # ---------------------------------------------------------------------------------------------------------------------
 
 
+
+def norm(text):
+    return re.sub(r"\s+", " ", text)
+
+
 def check_fix(d, bid, findings):
     """(errors, {finding id: result}, outside edits) of a batch's fix result."""
     path = d / "exhaustive" / "fix" / f"{bid}.json"
@@ -613,6 +624,8 @@ def check_fix(d, bid, findings):
         return errors + ['"results" must be a list'], {}, []
     expected = {f["id"] for f in findings}
     seen = {}
+    repo = Path(load_review(d)["REPO"])
+    src = " ".join(norm((repo / f).read_text(errors="replace")) for f in load_plan(d)["batches"][bid])
     for n, r in enumerate(results):
         where = f"results[{n}]"
         if not isinstance(r, dict):
@@ -631,7 +644,15 @@ def check_fix(d, bid, findings):
             errors.append(f'{fid}: "status" must be one of {", ".join(STATUSES)}')
         elif status != "fixed" and not is_text(r.get("note"), MIN_NOTE):
             errors.append(f'{fid}: a {status} finding needs a "note" saying why')
-        for k in ("note", "choice"):
+        elif status == "fixed":
+            ev = r.get("evidence")
+            if not is_text(ev, MIN_EVIDENCE):
+                errors.append(f'{fid}: a fixed finding needs "evidence": the lines now in the file that fix it, '
+                              "copied verbatim")
+            elif norm(ev) not in src:
+                errors.append(f'{fid}: "evidence" is not in the file(s) of this batch; copy it from the file as '
+                              "it is now")
+        for k in ("note", "choice", "evidence"):
             if r.get(k) is not None and not isinstance(r.get(k), str):
                 errors.append(f'{fid}: "{k}" must be a string')
     for fid in sorted(expected - set(seen)):

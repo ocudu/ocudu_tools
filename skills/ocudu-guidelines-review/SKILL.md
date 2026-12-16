@@ -133,6 +133,8 @@ line.
 8. **Validate** (§4). When you revert a fix because it breaks the build or a test, set its status in
    `$d/exhaustive/fix/<batch>.json` to `report-only` with the error as its `note`, and run step 6 again so the report
    files match the patch.
+   Before writing the report, open `validation/designated.log` and resolve it as §4 says. Read the diff of the first
+   few fixed findings of the sections with the most findings; do not take "fixed" from the ledgers alone.
 9. **Report** (§5). The guide rows of the table are `report-rows.md` as it is, filling in the rows it leaves to you; the
    Findings are `findings.md` as it is, plus your own; the out-of-scope files are those of `outside-edits.md` and
    your own. A `rejected` finding is one a fixer judged not to break the rule; it stays in the report, with why.
@@ -163,6 +165,11 @@ scope: only the changed lines), searches the added lines for violations a regula
 local of value type, `\param` without a direction; it fails when it finds one), builds the CMake targets of every edited source and of every source that includes an
 edited header, directly or not, and runs the tests of the test executables among them and of those linking them.
 Formatting runs after all fixes so it also covers the code the fixes added. Logs go to `$d/validation/`; `summary.md` there holds the report's Validation row.
+
+`validation/designated.log` lists locals that are default-constructed and then assigned member by member. For each
+entry, read the code: if the type is an aggregate, rewrite it with a designated initializer (§ Use of designated
+initializers) and validate again; if it has constructors or is a `*_c`/`*_e` wrapper, say so in the report. An entry
+left without one of those two outcomes is a finding left unfixed.
 
 If it fails, read the log it names, fix or revert the fix that broke it (§3), and run it again until it passes.
 

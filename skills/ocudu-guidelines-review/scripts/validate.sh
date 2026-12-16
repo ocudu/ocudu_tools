@@ -15,8 +15,8 @@
 #   test    ctest over the tests run by the test executables among those targets.
 #   style   the lines added since the baseline are searched for violations a regular expression finds (`const` on a
 #           local of value type, `\param` without a direction): fixers write code no reviewer read.
-# Writes <results-dir>/validation/{format,style,build,test}.log and summary.md (the report's Validation row). Exits 1 when
-# formatting, the build or a test fails.
+# Writes <results-dir>/validation/{format,style,designated,build,test}.log and summary.md (the report's Validation row).
+# Exits 1 when formatting, the build or a test fails.
 
 set -euo pipefail
 
@@ -100,6 +100,23 @@ if [[ $(wc -l < "${out}/style.log") -gt 1 ]]; then
     cat "${out}/style.log" >&2
     finish "failed: style check, see validation/style.log"
     exit 1
+fi
+
+# Candidates for 3_style_aspects_high_level § Use of designated initializers: a local declared without an
+# initializer and then assigned member by member. Types with constructors (exempt in the guide) also match, so this
+# is a list to resolve, not a failure.
+git_added | awk '
+    BEGIN { FS = ":" }
+    { file = $1; line = $2; text = $0; sub(/^[^:]*:[^:]*:/, "", text) }
+    text ~ /^[[:space:]]+[A-Za-z_][A-Za-z_0-9:<>, ]*[[:space:]&*]+[a-z_][a-z_0-9]*;[[:space:]]*$/ {
+        name = text; sub(/;[[:space:]]*$/, "", name); sub(/.*[[:space:]&*]/, "", name)
+        decl[file SUBSEP name] = line; next }
+    { for (k in decl) { split(k, p, SUBSEP)
+        if (p[1] == file && text ~ ("^[[:space:]]+" p[2] "\\.[A-Za-z_0-9.]+[[:space:]]*=[^=]")) {
+            print file ":" decl[k] ": `" p[2] "` is default-constructed, then assigned member by member (line " line ")"
+            delete decl[k] } } }' > "${out}/designated.log"
+if [[ -s "${out}/designated.log" ]]; then
+    echo "designated-initializer candidates: $(wc -l < "${out}/designated.log") (see validation/designated.log)" >&2
 fi
 
 # --- build -----------------------------------------------------------------------------------------------------------
