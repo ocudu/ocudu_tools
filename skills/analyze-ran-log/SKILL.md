@@ -105,12 +105,16 @@ A Retina `test_gnb[...]` directory typically contains:
 - The scripts in `scripts/<type>/` encode parsing quirks hand-written greps miss
   and print compact summaries; they are the first tool for anything they cover.
   Running them from this skill needs no permission prompt.
-- Session cache dir: `${CLAUDE_CODE_TMPDIR:-/tmp}/claude-skills-${CLAUDE_CODE_SESSION_ID}/`,
-  with a type prefix on each file (`pcap-`, `ocudu-`, `amari-`, `viavi-`,
-  `correlate-`). The `pcap` and `correlate` scripts cache their extractions
-  there; the other scripts print to stdout only, so spill their output there
-  yourself when it is large. Post-filter an existing output instead of
-  re-running the script on the same input.
+- Session cache dir (`<cache-dir>` in these docs): the scratchpad directory the
+  harness names, so one investigation's files stay together; with none named,
+  `${CLAUDE_CODE_TMPDIR:-/tmp}/claude-skills-${CLAUDE_CODE_SESSION_ID}/`. Give
+  each file a type prefix (`pcap-`, `ocudu-`, `amari-`, `viavi-`,
+  `correlate-`). The `pcap` and `correlate` scripts cannot see the scratchpad:
+  they keep their own extractions under the fallback path, and the `pcap` ones
+  print each as `cache: <path>` on stderr. The other scripts print to stdout
+  only, so spill their output to `<cache-dir>` yourself when it is large.
+  Post-filter an existing output instead of re-running the script on the same
+  input.
 - Commands under `references/` start with the skill-directory variable, which
   the shell does not define: replace it with the directory of the resolve
   command above.

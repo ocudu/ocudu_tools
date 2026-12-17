@@ -52,7 +52,7 @@ reused, so compare per setup. `ocudu_log_search.py` stops at `--max-lines`, so
 use a raw grep:
 
 ```bash
-C="${CLAUDE_CODE_TMPDIR:-/tmp}/claude-skills-${CLAUDE_CODE_SESSION_ID}"; mkdir -p "$C"
+C=<cache-dir>; mkdir -p "$C"
 LC_ALL=C grep -aE '\[RRC +\] \[[ID]\] ue=[0-9]+ c-rnti=0x[0-9a-fA-F]+: (Rx (SRB[0-9]+ )?)?DCCH UL rrcSetupComplete\b|\[CU-CP +\] \[[ID]\] ue=[0-9]+: "Initial Context Setup Routine" finished successfully' gnb.log \
   | awk '{ match($0, /ue=[0-9]+/); u = substr($0, RSTART, RLENGTH) }
          /rrcSetupComplete/ { if (u in p) print p[u]; p[u] = $1 " " u; next }

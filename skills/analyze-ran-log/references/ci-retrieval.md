@@ -11,7 +11,8 @@ token on the command line; `curl` works only for public ones.
 ## Fetch the job log
 
 ```bash
-C="${CLAUDE_CODE_TMPDIR:-/tmp}/claude-skills-${CLAUDE_CODE_SESSION_ID}"; mkdir -p "$C"
+# <cache-dir>: SKILL.md § Efficiency rules.
+C=<cache-dir>; mkdir -p "$C"
 glab api "projects/<group>%2F<project>/jobs/<job_id>/trace" > "$C/ci-job.log"
 # Public project alternative:
 # curl -fsSL "https://gitlab.com/<group>/<project>/-/jobs/<job_id>/raw" -o "$C/ci-job.log"
@@ -20,7 +21,7 @@ glab api "projects/<group>%2F<project>/jobs/<job_id>/trace" > "$C/ci-job.log"
 ## Find the test runs
 
 ```bash
-C="${CLAUDE_CODE_TMPDIR:-/tmp}/claude-skills-${CLAUDE_CODE_SESSION_ID}"
+C=<cache-dir>
 sed 's/\x1b\[[0-9;]*m//g' "$C/ci-job.log" > "$C/ci-job-clean.log"
 grep -A200 'short test summary info' "$C/ci-job-clean.log" | grep -E '(FAILED|PASSED|SKIPPED|ERROR) tests/'
 # Retina's per-component error/warning summaries are fast, high-value signals:
@@ -36,7 +37,7 @@ reason) and ask which to analyse.
 One archive per job (not per test), so it can be fetched while the user picks:
 
 ```bash
-C="${CLAUDE_CODE_TMPDIR:-/tmp}/claude-skills-${CLAUDE_CODE_SESSION_ID}"
+C=<cache-dir>
 glab api "projects/<group>%2F<project>/jobs/<job_id>/artifacts" > "$C/ci-artifacts.zip"
 python3 -m zipfile -e "$C/ci-artifacts.zip" "$C/ci-run/"
 find "$C/ci-run" -maxdepth 4 -name testbed.json

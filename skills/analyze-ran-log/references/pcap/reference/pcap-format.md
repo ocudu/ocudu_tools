@@ -102,17 +102,16 @@ giveaway.
 
 The helper scripts in `scripts/` handle this transparently:
 `Tshark.stage()` of `parsers.pcap` hard-links (or copies on a different filesystem)
-the source pcap into the per-session cache dir's `pcap-stage/` subfolder
-(`${CLAUDE_CODE_TMPDIR:-/tmp}/claude-skills-${CLAUDE_CODE_SESSION_ID}/pcap-stage/<sha>-<basename>.pcap`)
-and points tshark at that path. Staged files live under `/tmp` and so satisfy
-the AppArmor confinement; the directory is reused for the lifetime of the
-Claude session.
+the source pcap into `pcap-stage/<sha>-<basename>.pcap` of the scripts' cache
+dir and points tshark at that path. Staged files live under `/tmp` and so
+satisfy the AppArmor confinement; the directory is reused for the lifetime of
+the Claude session.
 
 If running tshark by hand against a confined path, do the same — stage into
-any directory under `/tmp` (the session cache dir is a fine choice):
+any directory under `/tmp` (`<cache-dir>` when it is under `/tmp`):
 
 ```bash
-STAGE="${CLAUDE_CODE_TMPDIR:-/tmp}/claude-skills-${CLAUDE_CODE_SESSION_ID}/pcap-stage"
+STAGE=<cache-dir>/pcap-stage
 mkdir -p "$STAGE"
 ln -f <source.pcap> "$STAGE/x.pcap"
 tshark -r "$STAGE/x.pcap" ...
