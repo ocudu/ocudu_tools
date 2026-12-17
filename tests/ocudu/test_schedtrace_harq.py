@@ -53,8 +53,24 @@ class SchedtraceHarqTest(unittest.TestCase):
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertNotIn("0x4601", res.stdout)
 
+    def test_timeline(self):
+        res = run(str(TRACE), "--timeline", "--rnti", "4601")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn("PDCCH  dci=ra-rnti 1_0 harq_id=3 ndi=True rv=0 mcs=27 cce=0 al=4 coreset=1 ss=2", res.stdout)
+        self.assertIn("TA  ta_cmd=33 tag=0", res.stdout)
+        # A RAR is shown under its TC-RNTI whatever --rnti keeps.
+        self.assertIn("0x4602   DL       RAR  ra_rnti=0x010b", res.stdout)
+        self.assertNotIn("0x4602   UL", res.stdout)
+        res = run(str(TRACE), "--timeline", "--kinds", "crc,sr", "--dir", "ul")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual([line.split()[4] for line in res.stdout.splitlines()[2:]], ["SR", "CRC"])
+        res = run(str(TRACE), "--timeline", "--rnti", "4601", "--kinds", "pdcch", "--transitions", "--max", "0")
+        self.assertIn("... 1 more, see --max", res.stdout)
+
     def test_usage_errors(self):
         self.assertEqual(run(str(TRACE)).returncode, 2)
+        self.assertEqual(run(str(TRACE), "--timeline", "--kinds", "pdu").returncode, 2)
+        self.assertEqual(run(str(TRACE), "--kinds", "pdcch", "--failed").returncode, 2)
         self.assertEqual(run(str(TRACE), "--rnti", "4601", "--harq-id", "3", "--slot", "12").returncode, 2)
         res = run(str(TRACE.parent / "missing"), "--failed")
         self.assertEqual(res.returncode, 1)

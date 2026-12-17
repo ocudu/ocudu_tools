@@ -27,19 +27,12 @@ from dataclasses import dataclass, field
 from typing import Any, Hashable
 
 from ..ran.rnti import normalize
-from .grid import MAX_AGGR_LVL_INDEX, vrb_bitmap_crbs
+from .enums import aggregation_level, crc_status, dci_type, harq_ack_status
+from .grid import vrb_bitmap_crbs
 from .ue_metrics import TC_S, finite, ue_index
 
 # Frames after which the SFN wraps.
 NOF_SFNS = 1024
-# Names of DlPdcch.dci_type values, dci_dl_rnti_config_type of OCUDU, and of UlPdcch.dci_type values,
-# dci_ul_rnti_config_type.
-DL_DCI_TYPES = ("si-rnti 1_0", "ra-rnti 1_0", "c-rnti 1_0", "tc-rnti 1_0", "p-rnti 1_0", "c-rnti 1_1")
-UL_DCI_TYPES = ("tc-rnti 0_0", "c-rnti 0_0", "c-rnti 0_1", "cs-rnti 0_1")
-# HarqAckReportStatus values, as the decoder names them.
-_STATUSES = ("Nack", "Ack", "Dtx")
-# CrcStatus values, as the decoder names them.
-_CRC_STATUSES = ("Ok", "Ko", "Dtx")
 # Words of outcome() by direction: the success status, its name, the failures and the report.
 _OUTCOME_WORDS = {"DL": ("Ack", "ACK", "NACK/DTX", "HARQ-ACK report"), "UL": ("Ok", "CRC OK", "KO/DTX", "UL CRC")}
 # Largest k2 of a PUSCH, TS 38.331 PUSCH-TimeDomainResourceAllocation, beyond which a UL PDCCH is not matched to one.
@@ -166,9 +159,9 @@ class _Tracker:
         for inp in event.get("inputs") or []:
             kind = inp and inp.get("type")
             if kind == "HarqAckEvent":
-                direction, row_kind, statuses = "DL", HARQ_ACK, _STATUSES
+                direction, row_kind, name = "DL", HARQ_ACK, harq_ack_status
             elif kind == "CrcEvent":
-                direction, row_kind, statuses = "UL", CRC, _CRC_STATUSES
+                direction, row_kind, name = "UL", CRC, crc_status
             else:
                 continue
             proc = (direction, inp["rnti"], inp["harq_id"])
@@ -177,9 +170,7 @@ class _Tracker:
             rx = None if slot_rx is None else self._unwrap_near(slot_rx, slot)
             if tr is None or (rx is not None and rx not in tr._rx_slots):
                 continue
-            status = inp["status"]
-            if not isinstance(status, str):
-                status = statuses[status] if 0 <= status < len(statuses) else f"Status{status}"
+            status = name(inp["status"])
             tx = tr._rx_slots.get(rx, tr.nof_tx)
             params = {"status": status, "tbs": inp.get("tbs"), "slot_rx": self._sfn_slot(slot_rx)}
             if kind == "CrcEvent":
@@ -199,10 +190,10 @@ class _Tracker:
             pdcch = next(((j, c) for j, c in enumerate(dl_pdcchs)
                           if c["rnti"] == p["rnti"] and c["harq_id"] == p["harq_id"]), None)
             if pdcch is not None:
-                tr.rows.append(row(PDCCH, tr.nof_tx, ("dl_pdcchs", pdcch[0]), _pdcch_params(pdcch[1], DL_DCI_TYPES)))
+                tr.rows.append(row(PDCCH, tr.nof_tx, ("dl_pdcchs", pdcch[0]), pdcch_params(pdcch[1], "DL")))
             params = {"mcs": cws[0].get("mcs_index"), "rv": cws[0].get("rv_index"),
                       "tbs": sum(c.get("tb_size_bytes") or 0 for c in cws), "new_data": cws[0].get("new_data"),
-                      "k1": p["k1"], "nof_retxs": p["nof_retxs"], **_rbs(p), "sym": _syms(p)}
+                      "k1": p["k1"], "nof_retxs": p["nof_retxs"], **rb_params(p), "sym": sym_text(p)}
             if len(cws) > 1:
                 params["mcs2"] = cws[1].get("mcs_index")
             tr.rows.append(row(PDSCH, tr.nof_tx, ("ue_pdschs", i), params))
@@ -213,7 +204,7 @@ class _Tracker:
         pending = self._ul_pdcchs
         for i, p in enumerate(decision.get("ul_pdcchs") or []):
             pending.setdefault((p["rnti"], p["harq_id"]), []).append(
-                (slot, row(PDCCH, 0, ("ul_pdcchs", i), _pdcch_params(p, UL_DCI_TYPES))))
+                (slot, row(PDCCH, 0, ("ul_pdcchs", i), pdcch_params(p, "UL"))))
         puschs = decision.get("puschs") or []
         for i, p in enumerate(puschs):
             tr = self._transaction("UL", p, done)
@@ -226,7 +217,7 @@ class _Tracker:
                     del queue[at]
                     break
             params = {"tbs": p["tb_size_bytes"], "rv": p["rv_index"], "k2": p["k2"], "nof_retxs": p["nof_retxs"],
-                      "layers": p.get("nof_layers"), **_rbs(p), "sym": _syms(p)}
+                      "layers": p.get("nof_layers"), **rb_params(p), "sym": sym_text(p)}
             tr.rows.append(row(PUSCH, tr.nof_tx, ("puschs", i), params))
             if tr.tbs is None:
                 tr.tbs = p["tb_size_bytes"]
@@ -293,15 +284,15 @@ class _Tracker:
         return None if slot_tx is None else "{}.{}".format(*divmod(slot_tx, self._spf))
 
 
-def _pdcch_params(p: dict[str, Any], dci_types: tuple[str, ...]) -> dict[str, Any]:
-    dci = p["dci_type"]
-    return {"dci": dci_types[dci] if dci < len(dci_types) else dci, "harq_id": p["harq_id"], "ndi": p["ndi"],
-            "rv": p["rv"], "mcs": p["mcs"], "cce": p["cce"],
-            "al": 1 << p["aggr_lvl"] if p["aggr_lvl"] <= MAX_AGGR_LVL_INDEX else None, "coreset": p["coreset_id"],
+def pdcch_params(p: dict[str, Any], direction: str) -> dict[str, Any]:
+    """Row parameters of a DlPdcch ("DL") or UlPdcch ("UL"), with its DCI type and aggregation level named."""
+    return {"dci": dci_type(p["dci_type"], direction), "harq_id": p["harq_id"], "ndi": p["ndi"], "rv": p["rv"],
+            "mcs": p["mcs"], "cce": p["cce"], "al": aggregation_level(p["aggr_lvl"]), "coreset": p["coreset_id"],
             "ss": p["ss_id"]}
 
 
-def _rbs(alloc: dict[str, Any]) -> dict[str, Any]:
+def rb_params(alloc: dict[str, Any]) -> dict[str, Any]:
+    """Row parameters of the RbAlloc of an allocation: its VRBs as start+length ranges."""
     rbs = alloc.get("rbs") or {}
     if rbs.get("type") == "VrbAlloc":
         return {"vrbs": f"{rbs['vrb_start']}+{rbs['vrb_length']}"}
@@ -310,5 +301,6 @@ def _rbs(alloc: dict[str, Any]) -> dict[str, Any]:
     return {}
 
 
-def _syms(alloc: dict[str, Any]) -> str:
+def sym_text(alloc: dict[str, Any]) -> str:
+    """Symbols of an allocation as start+length."""
     return f"{alloc.get('sym_start', 0)}+{alloc.get('sym_length', 0)}"

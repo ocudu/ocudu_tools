@@ -151,9 +151,10 @@ def events(data: bytes | memoryview, grid_only: bool = False) -> Iterator[dict[s
     """The events of the contents of a schedtrace file, in order.
 
     Each has "timestamp_us" and "type", "CellStartEvent", "CellSlotEvent" or "CellStopEvent", with the fields of that
-    event, e.g. "slot_tx", "latency_us", "inputs" and "decision" for a slot. An incomplete last event, e.g. of a
-    trace still being written, is left out, and so are the events from a corrupt one, with a warning: of a size prefix
-    below MIN_EVENT_SIZE or over MAX_EVENT_SIZE, or whose FlatBuffer does not decode.
+    event, e.g. "slot_tx", "latency_us", "inputs" and "decision" for a slot. PDCCH dci_type and aggr_lvl are codes,
+    which the enums module names. An incomplete last event, e.g. of a trace still being written, is left out, and so
+    are the events from a corrupt one, with a warning: of a size prefix below MIN_EVENT_SIZE or over MAX_EVENT_SIZE, or
+    whose FlatBuffer does not decode.
     grid_only keeps only the fields of codegen.GRID_FIELDS, which is faster: those that grid.allocations(), ue_metrics
     and harq read, the timestamp, slot and latency of an event, and the type of each input.
     """

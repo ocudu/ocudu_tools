@@ -22,6 +22,7 @@ import math
 from typing import Any
 
 from ..ran.rnti import normalize
+from .enums import crc_status, harq_ack_status
 from .grid import Cell, vrb_bitmap_crbs
 
 # Default duration of an aggregation bin, in seconds.
@@ -47,9 +48,6 @@ CELL_FIELDS = ("latency_avg", "latency_max", "nof_slots", "dl_nof_prbs", "ul_nof
 CELL_UNITS = {"latency_avg": "us", "latency_max": "us"}
 # OCUDU MAX_NOF_DU_UES, from which DU UE indexes are invalid, e.g. INVALID_DU_UE_INDEX of Msg3 PUSCHs.
 MAX_NOF_DU_UES = 8192
-_STATUS = ("Nack", "Ack", "Dtx")
-# CrcStatus values, as the decoder names them.
-_CRC_STATUS = ("Ok", "Ko", "Dtx")
 # Duration of the Tc time unit of time_advance, TS 38.211 4.1, in seconds.
 TC_S = 1 / (480e3 * 4096)
 
@@ -103,11 +101,8 @@ def slot_items(event: dict[str, Any], cell: Cell) -> dict[str, list[tuple]]:
     for i in event.get("inputs") or []:
         kind = i and i.get("type")
         if kind == "HarqAckEvent":
-            status = i["status"]
-            if not isinstance(status, str):
-                # A status of a newer schema than the decoder's, given as its value.
-                status = _STATUS[status] if 0 <= status < len(_STATUS) else f"Status{status}"
-            acks.append((normalize(i["rnti"]), ue_index(i["ue_idx"]), i["harq_id"], status, i["tbs"]))
+            acks.append((normalize(i["rnti"]), ue_index(i["ue_idx"]), i["harq_id"], harq_ack_status(i["status"]),
+                         i["tbs"]))
         elif kind == "CsiReportEvent":
             rsrp = i.get("rsrp_dbm") or []
             csis.append((normalize(i["rnti"]), ue_index(i["ue_idx"]), i.get("first_tb_wb_cqi"), i.get("ri"),
@@ -115,11 +110,8 @@ def slot_items(event: dict[str, Any], cell: Cell) -> dict[str, list[tuple]]:
         elif kind == "SrEvent":
             srs.append((normalize(i["rnti"]), ue_index(i["ue_idx"])))
         elif kind == "CrcEvent":
-            status = i["status"]
-            if not isinstance(status, str):
-                status = _CRC_STATUS[status] if 0 <= status < len(_CRC_STATUS) else f"Status{status}"
             ta = i.get("time_advance")
-            crcs.append((normalize(i["rnti"]), ue_index(i["ue_idx"]), i["harq_id"], status, i["tbs"],
+            crcs.append((normalize(i["rnti"]), ue_index(i["ue_idx"]), i["harq_id"], crc_status(i["status"]), i["tbs"],
                          finite(i.get("ul_sinr_db")), finite(i.get("ul_rsrp_dbfs")), None if ta is None else ta * TC_S))
     return {"dl_grants": dl, "ul_grants": ul, "harq_acks": acks, "csi_reports": csis, "srs": srs, "crcs": crcs}
 

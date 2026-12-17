@@ -22,6 +22,8 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
+from .enums import C_RNTI_F1_0, C_RNTI_F1_1, MAX_AGGR_LVL_INDEX, P_RNTI_F1_0, RA_F1_0, SI_F1_0, TC_RNTI_F1_0
+
 NOF_SYMBOLS = 14
 # Channels of the allocations, DL then UL.
 DL_CHANNELS = ("PDSCH", "SIB", "RAR", "Paging", "SSB", "CSI-RS", "PDCCH")
@@ -43,10 +45,6 @@ _PRACH_RBS = {(1.25, 15): 6, (1.25, 30): 3, (1.25, 60): 2, (5, 15): 24, (5, 30):
               (120, 60): 24, (120, 120): 12}
 # RBs of the widest carrier, TS 38.101-1 Table 5.3.2-1.
 MAX_NOF_RBS = 275
-# Highest DlPdcch.aggr_lvl and UlPdcch.aggr_lvl, the index of aggregation level 16.
-MAX_AGGR_LVL_INDEX = 4
-# DlPdcch.dci_type values, as dci_dl_rnti_config_type of OCUDU; all but C_RNTI_F1_1 are DCI format 1_0.
-SI_F1_0, RA_F1_0, C_RNTI_F1_0, TC_RNTI_F1_0, P_RNTI_F1_0, C_RNTI_F1_1 = range(6)
 
 
 @dataclass

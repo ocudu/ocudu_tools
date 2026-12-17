@@ -39,6 +39,19 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/schedtrace_harq.py <trace or run dir> 
 python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/schedtrace_ue_metrics.py <trace or run dir> --rnti 0x4601 --period 0.01
 ```
 
+Around the first KO, the UE timeline: each grant with its DCI type, search space,
+VRBs, MCS, NDI and CRC or HARQ-ACK outcome, then the DCI format changes, then
+whether SR, PUCCH and CSI stayed alive (`../query.md` § execute, schedtrace UE timeline):
+
+```bash
+python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/schedtrace_harq.py <trace or run dir> --timeline --rnti 0x4601 \
+  --after <T> --before <T> --kinds pusch
+python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/schedtrace_harq.py <trace or run dir> --timeline --rnti 0x4601 \
+  --kinds pdcch --transitions
+python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/schedtrace_harq.py <trace or run dir> --timeline --rnti 0x4601 \
+  --after <T> --before <T> --kinds sr,pucch,csi,harq-ack,crc
+```
+
 | Where KOs cluster | Candidate cause | Signal |
 |---|---|---|
 | Attach (after `ue_create` / Msg4) | Msg4 / contention, CSI not yet valid, RA collisions | `msg3_nok`, PRACH, `ue-attach-failure.md` |

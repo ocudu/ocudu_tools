@@ -99,7 +99,8 @@ rounded half up as METRICS rounds them. Periods are bins
 on whole multiples of `--period` since the epoch (UTC), while a METRICS period ends at
 the time of its line, so a 1 s period overlaps two METRICS periods: compare trends,
 not single values. `ul_sched_brate` is of the scheduled new transmissions, and a DTX
-report or CRC counts as not ok. Traces have no buffer status.
+report or CRC counts as not ok. Traces have no buffer status. `--grants` lists
+sizes only; for the DCI and outcome of each grant use the UE timeline below.
 
 **Scheduler HARQ transactions** — for "what happened to this PDSCH/PUSCH" or "which
 transport blocks were never ACKed", group the scheduler event traces per HARQ
@@ -118,6 +119,35 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/schedtrace_harq.py <trace or run dir> 
 `--after`. Traces have no event of HARQ timeouts: a transaction without ACK or CRC OK
 ends at the next new transmission on its process, and `--failed` lists those with
 NACK/KO/DTX reports or none.
+
+**Scheduler UE timeline** — for "why did this UE's UL/DL die" or "what did the
+scheduler do for UE X around T", every event of the UE in time order, one row
+each: PDCCHs, PDSCHs, PUSCHs, PUCCHs, Timing Advance Commands, HARQ-ACK reports,
+CRCs, SRs, CSI reports, and every RAR grant under its TC-RNTI:
+
+```bash
+python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/schedtrace_harq.py <trace or run dir> --timeline \
+  --rnti 0x4601 [--after 13:51:52.3] [--before 13:51:52.6] [--dir dl|ul] \
+  [--kinds pdcch,pdsch,pusch,pucch,ta,harq-ack,crc,sr,csi,rar] [--transitions] [--max 200]
+```
+
+| Question | Flags |
+|---|---|
+| Grants OK vs KO, and did DCI type, ss, VRBs, MCS, NDI or k2 change between them | `--kinds pusch` or `--kinds pdsch` |
+| When the DCI format or search space changed (fallback enter/exit) | `--kinds pdcch --transitions` |
+| SRs, PUCCH, CSI and HARQ-ACK while PUSCH fails | `--kinds sr,pucch,csi,harq-ack,crc` |
+| Which RAR preceded a C-RNTI grant, and did it decode | `--kinds rar,pusch` |
+| Timing Advance Commands sent | `--kinds ta` |
+
+PDCCH rows name the DCI type (`c-rnti 0_0` fallback, `c-rnti 0_1` non-fallback)
+and the aggregation level (`al`, in CCEs; the trace stores its index). PDSCH and
+PUSCH rows carry the DCI type and `ss` of their PDCCH and their outcome, `ack=` or
+`crc=`; PUSCH rows also the PDCCH's `mcs` and `ndi`. RAR rows sit under their
+TC-RNTI, followed by its Msg3 PUSCH (`msg3=True`); the trace has no Msg3 CRC
+(`crc=untraced`) and no RACH indication, so a decoded Msg3 shows as the next
+grant to the C-RNTI of its MAC CE. TA commands need trace format 2.2. SR rows
+have no slot. `--transitions` keeps a PDCCH row only where the DCI type, ss,
+CORESET or AL of the RNTI and direction changes.
 
 ## answer shape
 

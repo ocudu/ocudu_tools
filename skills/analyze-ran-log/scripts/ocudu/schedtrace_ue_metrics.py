@@ -32,7 +32,8 @@ Options:
   --period <S>        Seconds per row of the periods, finite and positive (default: 1), from whole multiples of it
                       since the epoch, UTC, unlike METRICS periods, which end at the times of their lines.
   --summary           Print only the summary per UE.
-  --grants <K>        Print the grants or reports of kind dl, ul, harq, crc or csi instead of the periods.
+  --grants <K>        Print the grants or reports of kind dl, ul, harq, crc or csi instead of the periods. For the
+                      DCI type, search space, NDI and outcome of each grant, use schedtrace_harq.py --timeline.
   --max-rows <N>      Period, grant or report rows printed at most per trace (default: 200).
   -j <K>              Worker processes (default: one per CPU up to 8 for traces over 16 MB, else 1).
 """

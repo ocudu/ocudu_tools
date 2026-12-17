@@ -308,6 +308,31 @@ for tr in harq.transactions(events, slots_per_frame=20):
         print(tr.rnti, tr.harq_id, tr.outcome(), [(r.kind, r.slot_tx, r.tx) for r in tr.rows])
 ```
 
+`schedtrace.timeline` gives every event of some UEs in event order, as `Entry` rows with the parameters of the rows of
+`harq`: PDCCHs, PDSCHs, PUSCHs, PUCCHs, Timing Advance Commands, HARQ-ACK reports, UL CRCs, SRs, CSI reports, and every
+RAR grant under its TC-RNTI, with the Msg3 PUSCHs and TC-RNTI PDCCHs of that TC-RNTI. A PDSCH carries the DCI type and
+search space of its PDCCH and its HARQ-ACK status (`ack`), a PUSCH those of the PDCCH `k2` slots before it, its MCS and
+NDI, and its UL CRC status (`crc`), matched as `harq` matches them; reports fill in the entries of earlier slots. OCUDU
+does not trace the CRCs of Msg3 PUSCHs, of UEs not created yet, nor RACH indications: a Msg3 PUSCH has `crc` of
+`untraced`. `transitions()` drops the PDCCHs whose DCI type, search space, CORESET and aggregation level equal those of
+the previous PDCCH of their RNTI and direction. `skills/analyze-ran-log/scripts/ocudu/schedtrace_harq.py --timeline`
+prints them.
+
+```python
+from parsers import schedtrace
+from parsers.schedtrace import timeline
+
+events = schedtrace.read("schedtrace_cell0.bin")
+for e in timeline.transitions(timeline.entries(events, slots_per_frame=20, rntis={0x4601})):
+    print(e.t, e.rnti, e.dir, e.kind, e.params)
+```
+
+`schedtrace.enums` names the coded fields: the schemas hold `dci_type`, `aggr_lvl` and the RAR `grant_type` as plain
+integers, the values of the OCUDU types they are cast from, so decoded events hold codes. `enums.dci_type(code, "UL")`
+gives e.g. `"c-rnti 0_0"`, and `enums.aggregation_level(2)` gives 4, the CCEs of an `aggr_lvl` of index 2. The decoder
+names HARQ-ACK and CRC statuses; `enums.harq_ack_status()` and `enums.crc_status()` name those of events that hold
+codes.
+
 ### Ad-hoc metrics of logs
 
 `parsers.log.adhoc` scans a byte range of a log for the numeric values of a `key=value` field, e.g. `tbs=` of the UE
