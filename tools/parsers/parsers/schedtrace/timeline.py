@@ -7,7 +7,7 @@ schedtrace.harq, and every RAR grant, under its TC-RNTI.
 
 Grants carry what the trace links to them, matched as schedtrace.harq matches them: a PDSCH the DCI type and search
 space of its PDCCH and the status of its HARQ-ACK report ("ack"), a PUSCH the DCI type, search space, MCS and NDI of
-the PDCCH k2 slots before it and the status of its UL CRC ("crc"). Reports arrive in later slot events, which fill in
+the PDCCH k2 slots before it and the status, SNR, RSRP and TA of its UL CRC ("crc", "snr", "rsrp_dbfs", "ta"). Reports arrive in later slot events, which fill in
 the entries of earlier ones.
 
 Rows of the TC-RNTI of a RAR grant are kept for its Msg3 PUSCHs, of OCUDU's invalid DU UE index, and its TC-RNTI
@@ -93,15 +93,15 @@ class Timeline:
                 if grant is not None:
                     grant[1].params["ack"] = status
             elif kind == "CrcEvent":
-                status = crc_status(inp["status"])
                 ta = inp.get("time_advance")
-                entry(rnti, "UL", CRC, {"harq_id": inp["harq_id"], "status": status, "tbs": inp.get("tbs"),
-                                        "snr": finite(inp.get("ul_sinr_db")), "rsrp_dbfs": finite(inp.get("ul_rsrp_dbfs")),
-                                        "ta": None if ta is None else ta * TC_S,
+                quality = {"snr": finite(inp.get("ul_sinr_db")), "rsrp_dbfs": finite(inp.get("ul_rsrp_dbfs")),
+                           "ta": None if ta is None else ta * TC_S}
+                status = crc_status(inp["status"])
+                entry(rnti, "UL", CRC, {"harq_id": inp["harq_id"], "status": status, "tbs": inp.get("tbs"), **quality,
                                         "slot_rx": self._sfn_slot(inp["slot_rx"])})
                 grant = self._crcs.pop((rnti, inp["harq_id"], inp["slot_rx"]), None)
                 if grant is not None:
-                    grant[1].params["crc"] = status
+                    grant[1].params.update(crc=status, **quality)
             elif kind == "SrEvent":
                 entry(rnti, "UL", SR, {})
             else:

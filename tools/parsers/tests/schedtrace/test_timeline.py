@@ -59,6 +59,12 @@ class TimelineTest(unittest.TestCase):
         self.assertEqual((grant_dl.params["dci"], grant_dl.params["ss"], grant_dl.params["ack"]), ("c-rnti 1_1", 2, "Nack"))
         self.assertEqual({k: grant_ul.params[k] for k in ("dci", "ss", "mcs", "ndi", "crc")},
                          {"dci": "c-rnti 0_0", "ss": 2, "mcs": 20, "ndi": False, "crc": "Ko"})
+        # The quality of the CRC, as on its row.
+        crc_row = entries[7]
+        self.assertEqual({k: grant_ul.params[k] for k in ("snr", "rsrp_dbfs", "ta")},
+                         {k: crc_row.params[k] for k in ("snr", "rsrp_dbfs", "ta")})
+        self.assertEqual((grant_ul.params["snr"], grant_ul.params["rsrp_dbfs"]), (20.5, None))
+        self.assertAlmostEqual(grant_ul.params["ta"], 16 * timeline.TC_S)
         self.assertEqual(entries[7].params["slot_rx"], "5.4")
 
     def test_outcomes_across_sfn_wrap(self):

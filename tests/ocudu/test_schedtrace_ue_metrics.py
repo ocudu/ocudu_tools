@@ -48,6 +48,27 @@ class SchedtraceUeMetricsTest(unittest.TestCase):
         self.assertIn("0x4602", res.stdout)
         self.assertIn("dl_sched_Mbps", res.stdout)
 
+    def test_ta_cmds(self):
+        def ta_cmds(stdout):
+            lines = stdout.splitlines()
+            column = lines[2].split().index("ta_cmds")
+            return [line.split()[column] for line in lines[3:5]]
+
+        res = run(str(TRACE), "--summary")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(ta_cmds(res.stdout), ["1", "0"])
+        # Format 2.1 has no Timing Advance Commands, so no count rather than 0.
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "schedtrace_cell0.bin"
+            data = bytearray(TRACE.read_bytes())
+            script = load_script()
+            magic, major, _ = script.schedtrace.HEADER.unpack_from(data, 0)
+            script.schedtrace.HEADER.pack_into(data, 0, magic, major, 1)
+            path.write_bytes(data)
+            res = run(str(path), "--summary")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(ta_cmds(res.stdout), ["-", "-"])
+
     def test_ue_filter_and_grants(self):
         res = run(str(TRACE.parent), "--rnti", "17921", "--grants", "dl")
         self.assertEqual(res.returncode, 0, res.stderr)

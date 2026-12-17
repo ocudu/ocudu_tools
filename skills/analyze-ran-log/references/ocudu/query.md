@@ -105,7 +105,8 @@ rounded half up as METRICS rounds them. Periods are bins
 on whole multiples of `--period` since the epoch (UTC), while a METRICS period ends at
 the time of its line, so a 1 s period overlaps two METRICS periods: compare trends,
 not single values. `ul_sched_brate` is of the scheduled new transmissions, and a DTX
-report or CRC counts as not ok. Traces have no buffer status. `--grants` lists
+report or CRC counts as not ok. `ta_cmds` counts the Timing Advance Command MAC CEs
+sent, `-` before trace format 2.2. Traces have no buffer status. `--grants` lists
 sizes only; for the DCI and outcome of each grant use the UE timeline below.
 
 **Scheduler HARQ transactions** — for "what happened to this PDSCH/PUSCH" or "which
@@ -148,7 +149,8 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/schedtrace_harq.py <trace or run dir> 
 PDCCH rows name the DCI type (`c-rnti 0_0` fallback, `c-rnti 0_1` non-fallback)
 and the aggregation level (`al`, in CCEs; the trace stores its index). PDSCH and
 PUSCH rows carry the DCI type and `ss` of their PDCCH and their outcome, `ack=` or
-`crc=`; PUSCH rows also the PDCCH's `mcs` and `ndi`. RAR rows sit under their
+`crc=`; PUSCH rows also the PDCCH's `mcs` and `ndi`, and their CRC's `snr`, `rsrp_dbfs`
+and `ta` (s), as on the CRC row. HARQ-ACK reports carry no quality. RAR rows sit under their
 TC-RNTI, followed by its Msg3 PUSCH (`msg3=True`); the trace has no Msg3 CRC
 (`crc=untraced`) and no RACH indication, so a decoded Msg3 shows as the next
 grant to the C-RNTI of its MAC CE. TA commands need trace format 2.2. SR rows

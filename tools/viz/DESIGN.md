@@ -512,7 +512,8 @@ the bundled packages to `THIRD-PARTY-LICENSES.txt`, served with the frontend.
   bin; and one row per grant or report, `dl_grants`, `ul_grants`, `harq_acks` and `csi_reports`, for exact values. 10 ms
   bins, one radio frame, keep the scheduler dynamics that METRICS periods of a second average out. `ul_brate` is of
   the TBS of UL CRCs of Ok, `ul_sched_brate` of scheduled new transmissions, and UL CRCs are a dataset of their own,
-  `crcs`. The trace has no buffer status. Workers sum the bins of their
+  `crcs`. The trace has no buffer status. `ue_metrics.ta_cmds` counts the Timing Advance Commands of a UE, null for
+  traces of a format before 2.2, which has none, rather than 0. Workers sum the bins of their
   chunk and the server process merges the sums, as for the grid occupancy, and every row links to its slot event. New
   plots of a trace show `ue_metrics.dl_brate` split by RNTI.
 - Msg3 PUSCHs carry the invalid DU UE index of OCUDU (8192), so their `ue_index` is null, and they count under their

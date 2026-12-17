@@ -7,11 +7,12 @@
 schedtrace_ue_metrics.py — What the scheduler did for each UE, from OCUDU scheduler event traces.
 
 Decodes schedtrace_cell<N>.bin with the `parsers` package of this repo and prints, per UE, the throughput, MCS,
-PRBs, retransmissions, HARQ-ACK and UL CRC outcomes, PUSCH SNR, CQI, RI and SRs: a summary over the trace, then one row per period per UE,
+PRBs, retransmissions, HARQ-ACK and UL CRC outcomes, PUSCH SNR, Timing Advance Commands, CQI, RI and SRs: a summary over the trace, then one row per period per UE,
 or the grants and reports themselves. Field names follow the METRICS "Scheduler UE" lines where they mean the same:
 dl_brate is of the ACKed TBS and ul_brate of the CRC OK one, dl_nok counts NACK and DTX reports, of which dl_dtx the
 latter, ul_nok KO and DTX CRCs, cqi and dl_ri are means of the reports and dl_mcs of the codewords, cqi and dl_mcs
-rounded half up as METRICS prints them, pusch_snr the mean of the CRCs. ul_sched_brate is of the scheduled new
+rounded half up as METRICS prints them, pusch_snr the mean of the CRCs. ta_cmds counts the Timing Advance Command MAC
+CEs, "-" for traces of a format before 2.2, which has none. ul_sched_brate is of the scheduled new
 transmissions. HARQ timeouts without a report are in neither dl_ok nor dl_nok.
 
 Usage:
@@ -88,11 +89,12 @@ def in_window(ts: str, after: str | None, before: str | None) -> bool:
 
 def read_chunk(path: str, start: int | None, end: int | None, opts: dict) -> dict:
     """The aggregates and kept items of the slots of the events in the byte range [start, end) of a trace."""
-    agg = ue_metrics.Aggregator(opts["period"])
     kept: list[tuple] = []
     nof_slots, t_min, t_max, latencies = 0, None, None, []
     rntis, ues = set(opts["rntis"]), set(opts["ues"])
     with open(path, "rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as mm:
+        version = schedtrace.version(mm)
+        agg = ue_metrics.Aggregator(opts["period"], version is not None and version >= ue_metrics.TA_CMDS_FORMAT)
         cell = grid.cell_of(schedtrace.start_event(mm, path, grid_only=True))
         # From the first event, without checking the version again.
         for offset in schedtrace.offsets(mm, schedtrace.HEADER.size if start is None else start, end):
@@ -164,7 +166,7 @@ def print_summary(res: dict) -> None:
     print(f"slots={res['nof_slots']} span={time_text(res['t_min'])} .. {time_text(res['t_max'])} ({duration:.3f} s) "
           f"latency_avg={res['latency_sum'] / res['nof_slots']:.1f}us latency_max={res['latency_max']}us")
     header = ("rnti", "ue", "dl_Mbps", "dl_sched_Mbps", "dl_mcs", "dl_err%", "dl_retx%", "dl_prbs/s",
-              "ul_Mbps", "ul_sched_Mbps", "ul_err%", "ul_retx%", "ul_prbs/s", "pusch_snr", "cqi", "dl_ri", "rsrp", "sr")
+              "ul_Mbps", "ul_sched_Mbps", "ul_err%", "ul_retx%", "ul_prbs/s", "pusch_snr", "ta_cmds", "cqi", "dl_ri", "rsrp", "sr")
     rows = []
     for _, _, *values in res["agg"].ue_totals(duration):
         v = dict(zip(ue_metrics.UE_FIELDS, values))
@@ -173,15 +175,16 @@ def print_summary(res: dict) -> None:
                      retx_pct(v["dl_nof_newtx"], v["dl_nof_retx"]), num(v["dl_nof_prbs"] / duration, 0),
                      mbps(v["ul_brate"]), mbps(v["ul_sched_brate"]), num(v["ul_error_rate"]),
                      retx_pct(v["ul_nof_newtx"], v["ul_nof_retx"]), num(v["ul_nof_prbs"] / duration, 0),
-                     num(v["pusch_snr_db"]), num(round_half_up(v["cqi"])), num(v["dl_ri"]), num(v["rsrp"]),
+                     num(v["pusch_snr_db"]), num(v["ta_cmds"]), num(round_half_up(v["cqi"])), num(v["dl_ri"]),
+                     num(v["rsrp"]),
                      num(v["sr_count"])))
     print_table(header, rows)
 
 
 def print_periods(res: dict, max_rows: int) -> None:
     header = ("time", "rnti", "dl_Mbps", "dl_sched_Mbps", "dl_mcs", "dl_ok", "dl_nok", "dl_dtx", "dl_retx", "dl_prbs",
-              "ul_Mbps", "ul_sched_Mbps", "ul_ok", "ul_nok", "ul_dtx", "ul_retx", "ul_prbs", "pusch_snr", "cqi", "dl_ri",
-              "sr")
+              "ul_Mbps", "ul_sched_Mbps", "ul_ok", "ul_nok", "ul_dtx", "ul_retx", "ul_prbs", "pusch_snr", "ta_cmds", "cqi",
+              "dl_ri", "sr")
     rows = []
     for t, _, *values in res["agg"].ue_rows():
         v = dict(zip(ue_metrics.UE_FIELDS, values))
@@ -189,7 +192,8 @@ def print_periods(res: dict, max_rows: int) -> None:
                      num(round_half_up(v["dl_mcs"])), num(v["dl_nof_ok"]), num(v["dl_nof_nok"]), num(v["dl_nof_dtx"]),
                      num(v["dl_nof_retx"]), num(v["dl_nof_prbs"]), mbps(v["ul_brate"]), mbps(v["ul_sched_brate"]),
                      num(v["ul_nof_ok"]), num(v["ul_nof_nok"]), num(v["ul_nof_dtx"]), num(v["ul_nof_retx"]),
-                     num(v["ul_nof_prbs"]), num(v["pusch_snr_db"]), num(round_half_up(v["cqi"])), num(v["dl_ri"]), num(v["sr_count"])))
+                     num(v["ul_nof_prbs"]), num(v["pusch_snr_db"]), num(v["ta_cmds"]), num(round_half_up(v["cqi"])),
+                     num(v["dl_ri"]), num(v["sr_count"])))
     print_table(header, rows[:max_rows])
     if len(rows) > max_rows:
         print(f"... {len(rows) - max_rows} more, see --max-rows")

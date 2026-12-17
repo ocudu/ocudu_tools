@@ -65,12 +65,10 @@ sys.path.insert(0, str(SCRIPT_DIR.parent / "_lib"))
 from parsers import schedtrace  # noqa: E402
 from parsers.log.search import iso_bound  # noqa: E402
 from parsers.ran.rnti import normalize, parse_any  # noqa: E402
-from parsers.schedtrace import grid, harq, timeline  # noqa: E402
+from parsers.schedtrace import grid, harq, timeline, ue_metrics  # noqa: E402
 
 # Kinds of the rows of the transmissions of a transaction.
 TX_KINDS = (harq.PDSCH, harq.PUSCH)
-# File format version from which PDSCHs carry their Timing Advance Commands.
-TA_FORMAT = (2, 2)
 # Slot events read past --before, for the reports of the grants before it.
 REPORT_MARGIN_SLOTS = 100
 
@@ -256,9 +254,9 @@ def main() -> int:
                 status = 1
                 continue
             print(f"== {path}")
-            if version is not None and version < TA_FORMAT and (not kinds or "ta" in kinds):
+            if version is not None and version < ue_metrics.TA_CMDS_FORMAT and (not kinds or "ta" in kinds):
                 print(f"schedtrace format {version[0]}.{version[1]} has no Timing Advance Commands, traced from "
-                      f"{TA_FORMAT[0]}.{TA_FORMAT[1]}")
+                      f"{ue_metrics.TA_CMDS_FORMAT[0]}.{ue_metrics.TA_CMDS_FORMAT[1]}")
             if rows:
                 print_timeline(rows, spf, opts["max"])
             else:

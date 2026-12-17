@@ -8,9 +8,9 @@ ul_brate is of the TBS of the UL CRCs of Ok, ul_sched_brate of the scheduled TBS
 buffer status or power headroom; ul_layers is the mean layers of the PUSCHs, not the UL RI of SRS. dl_nof_nok counts
 the HARQ-ACK reports of NACK and of DTX, as METRICS does, dl_nof_dtx the latter alone, and ul_nof_nok and ul_nof_dtx the
 UL CRCs of Ko and Dtx alike. pusch_snr_db, pusch_rsrp_db and ta are means over the CRCs of a bin with finite values, ta
-in seconds. HARQ processes that time out
-without a report, and those without feedback, e.g. of NTN, have no trace event, so they count in neither dl_nof_ok nor
-dl_nof_nok, unlike in METRICS. cqi and dl_ri are means over the reports of a bin, and dl_mcs the mean over the codewords
+in seconds. ta_cmds counts the Timing Advance Command MAC CEs of the PDSCHs, None for traces of a format before
+TA_CMDS_FORMAT, which has none. HARQ processes that time out without a report, and those without feedback, e.g. of NTN,
+have no trace event, so they count in neither dl_nof_ok nor dl_nof_nok, unlike in METRICS. cqi and dl_ri are means over the reports of a bin, and dl_mcs the mean over the codewords
 of the PDSCHs of a bin, all unrounded, so that means over bins are not biased; METRICS prints cqi and dl_mcs rounded half
 away from zero, as round_half_up() rounds them. Msg3 PUSCHs, of UEs without a DU UE index yet, count under their
 TC-RNTI with a ue_index of None, which a later grant or report of the RNTI fills in.
@@ -40,7 +40,7 @@ ITEM_UNITS = {"tbs": "B", "rsrp": "dBm", "snr": "dB", "rsrp_dbfs": "dBFS", "ta":
 UE_FIELDS = ("rnti", "ue_index", "dl_brate", "dl_sched_brate", "dl_mcs", "dl_nof_prbs", "dl_nof_newtx", "dl_nof_retx",
              "dl_nof_ok", "dl_nof_nok", "dl_nof_dtx", "dl_error_rate", "ul_brate", "ul_sched_brate", "ul_nof_prbs",
              "ul_nof_newtx", "ul_nof_retx", "ul_nof_ok", "ul_nof_nok", "ul_nof_dtx", "ul_error_rate", "ul_layers",
-             "pusch_snr_db", "pusch_rsrp_db", "ta", "cqi", "dl_ri", "rsrp", "sr_count")
+             "pusch_snr_db", "pusch_rsrp_db", "ta", "ta_cmds", "cqi", "dl_ri", "rsrp", "sr_count")
 UE_UNITS = {"dl_brate": "bps", "dl_sched_brate": "bps", "ul_brate": "bps", "ul_sched_brate": "bps", "dl_error_rate": "%",
             "ul_error_rate": "%", "pusch_snr_db": "dB", "pusch_rsrp_db": "dBFS", "ta": "s", "rsrp": "dBm"}
 CELL_FIELDS = ("latency_avg", "latency_max", "nof_slots", "dl_nof_prbs", "ul_nof_prbs", "dl_nof_ues", "ul_nof_ues",
@@ -48,6 +48,8 @@ CELL_FIELDS = ("latency_avg", "latency_max", "nof_slots", "dl_nof_prbs", "ul_nof
 CELL_UNITS = {"latency_avg": "us", "latency_max": "us"}
 # OCUDU MAX_NOF_DU_UES, from which DU UE indexes are invalid, e.g. INVALID_DU_UE_INDEX of Msg3 PUSCHs.
 MAX_NOF_DU_UES = 8192
+# File format version from which PDSCHs carry their Timing Advance Commands.
+TA_CMDS_FORMAT = (2, 2)
 # Duration of the Tc time unit of time_advance, TS 38.211 4.1, in seconds.
 TC_S = 1 / (480e3 * 4096)
 
@@ -82,11 +84,12 @@ def slot_items(event: dict[str, Any], cell: Cell) -> dict[str, list[tuple]]:
     """The grants and reports of the UEs of a CellSlotEvent of schedtrace.read(), as rows of the fields of
     ITEM_FIELDS by kind, RNTIs as OCUDU logs print them and invalid UE indexes as None, see ue_index(). A DL grant has
     the MCS and new data flag of its first codeword, the MCS of its second codeword as mcs2, None without one, and the
-    TBS of all its codewords.
+    TBS of all its codewords. "srs" and "ta_cmds" hold the RNTI and UE index of each SR and Timing Advance Command.
     """
     decision = event.get("decision") or {}
-    dl = []
+    dl, ta_cmds = [], []
     for p in decision.get("ue_pdschs") or []:
+        ta_cmds.extend((normalize(p["rnti"]), ue_index(p["ue_index"])) for _ in p.get("ta_cmds") or [])
         cws = p.get("codewords") or [{}]
         cw = cws[0]
         sizes = [c["tb_size_bytes"] for c in cws if c.get("tb_size_bytes") is not None]
@@ -113,18 +116,20 @@ def slot_items(event: dict[str, Any], cell: Cell) -> dict[str, list[tuple]]:
             ta = i.get("time_advance")
             crcs.append((normalize(i["rnti"]), ue_index(i["ue_idx"]), i["harq_id"], crc_status(i["status"]), i["tbs"],
                          finite(i.get("ul_sinr_db")), finite(i.get("ul_rsrp_dbfs")), None if ta is None else ta * TC_S))
-    return {"dl_grants": dl, "ul_grants": ul, "harq_acks": acks, "csi_reports": csis, "srs": srs, "crcs": crcs}
+    return {"dl_grants": dl, "ul_grants": ul, "harq_acks": acks, "csi_reports": csis, "srs": srs, "crcs": crcs, "ta_cmds": ta_cmds}
 
 
 class Aggregator:
     """Sums of the grants and reports of each UE, and of each cell slot, per bin of bin_s seconds. Aggregators of parts
-    of a trace, with the same bin, merge into the one of the whole.
+    of a trace, with the same bin, merge into the one of the whole. ta_cmds is whether the trace has Timing Advance
+    Commands, of format TA_CMDS_FORMAT on.
     """
 
-    def __init__(self, bin_s: float = BIN_S) -> None:
+    def __init__(self, bin_s: float = BIN_S, ta_cmds: bool = True) -> None:
         # Bin size in microseconds, so that bins are exact, and in seconds, as rounded to it.
         self._bin_us = max(1, round(bin_s * 1e6))
         self.bin_s = self._bin_us / 1e6
+        self.ta_cmds = ta_cmds
         # Sums of each (bin, RNTI), and of each bin for the cell, with the first record of the bin.
         self.ues: dict[tuple[int, str], dict[str, Any]] = {}
         self.cells: dict[int, dict[str, Any]] = {}
@@ -192,6 +197,8 @@ class Aggregator:
                 u["rsrp_n"] += 1
         for rnti, ue in items["srs"]:
             self._ue(b, rnti, ue, record)["sr_count"] += 1
+        for rnti, ue in items.get("ta_cmds", ()):
+            self._ue(b, rnti, ue, record)["ta_cmds"] += 1
         for rnti, ue, _, status, tbs, snr, rsrp, ta in items["crcs"]:
             u = self._ue(b, rnti, ue, record)
             if status == "Ok":
@@ -235,7 +242,7 @@ class Aggregator:
 
     def ue_rows(self) -> list[tuple]:
         """Rows of time, record and the values of UE_FIELDS, per bin and RNTI, in time order."""
-        return [(b * self.bin_s, u["record"], *_ue_values(rnti, u, self.bin_s)) for (b, rnti), u in sorted(self.ues.items())]
+        return [(b * self.bin_s, u["record"], *_ue_values(rnti, u, self.bin_s, self.ta_cmds)) for (b, rnti), u in sorted(self.ues.items())]
 
     def ue_totals(self, duration_s: float) -> list[tuple]:
         """Rows of the first and last bin time and the values of UE_FIELDS over all the bins of each RNTI, rates over
@@ -254,7 +261,7 @@ class Aggregator:
                     t[k] = v if v is not None else t[k]
                 elif k != "record":
                     t[k] += v
-        return [(spans[rnti][0] * self.bin_s, spans[rnti][1] * self.bin_s, *_ue_values(rnti, t, duration_s))
+        return [(spans[rnti][0] * self.bin_s, spans[rnti][1] * self.bin_s, *_ue_values(rnti, t, duration_s, self.ta_cmds))
                 for rnti, t in sorted(totals.items())]
 
     def cell_rows(self) -> list[tuple]:
@@ -275,8 +282,8 @@ class Aggregator:
         return u
 
 
-def _ue_values(rnti: str, u: dict[str, Any], seconds: float) -> tuple:
-    """The values of UE_FIELDS from the sums of a UE over a span of seconds."""
+def _ue_values(rnti: str, u: dict[str, Any], seconds: float, ta_cmds: bool) -> tuple:
+    """The values of UE_FIELDS from the sums of a UE over a span of seconds, ta_cmds None unless ta_cmds."""
     reports = u["dl_nof_ok"] + u["dl_nof_nok"]
     crcs = u["ul_nof_ok"] + u["ul_nof_nok"]
 
@@ -291,6 +298,7 @@ def _ue_values(rnti: str, u: dict[str, Any], seconds: float) -> tuple:
         u["ul_ok_bytes"] * 8 / seconds, u["ul_newtx_bytes"] * 8 / seconds, u["ul_nof_prbs"], u["ul_nof_newtx"],
         u["ul_nof_retx"], u["ul_nof_ok"], u["ul_nof_nok"], u["ul_nof_dtx"],
         100 * u["ul_nof_nok"] / crcs if crcs else None, mean("ul_layers"), mean("snr"), mean("pusch_rsrp"), mean("ta"),
+        u["ta_cmds"] if ta_cmds else None,
         u["cqi_sum"] / u["cqi_n"] if u["cqi_n"] else None, u["ri_sum"] / u["ri_n"] if u["ri_n"] else None,
         u["rsrp_sum"] / u["rsrp_n"] if u["rsrp_n"] else None, u["sr_count"],
     )
@@ -300,4 +308,4 @@ def _ue_values(rnti: str, u: dict[str, Any], seconds: float) -> tuple:
 _UE_SUMS = ("dl_ok_bytes", "dl_newtx_bytes", "dl_mcs_sum", "dl_mcs_n", "dl_nof_prbs", "dl_nof_newtx", "dl_nof_retx",
             "dl_nof_ok", "dl_nof_nok", "dl_nof_dtx", "ul_newtx_bytes", "ul_nof_prbs", "ul_nof_newtx", "ul_nof_retx",
             "ul_layers_sum", "ul_layers_n", "ul_ok_bytes", "ul_nof_ok", "ul_nof_nok", "ul_nof_dtx", "snr_sum", "snr_n",
-            "pusch_rsrp_sum", "pusch_rsrp_n", "ta_sum", "ta_n", "cqi_sum", "cqi_n", "ri_sum", "ri_n", "rsrp_sum", "rsrp_n", "sr_count")
+            "pusch_rsrp_sum", "pusch_rsrp_n", "ta_sum", "ta_n", "cqi_sum", "cqi_n", "ri_sum", "ri_n", "rsrp_sum", "rsrp_n", "sr_count", "ta_cmds")

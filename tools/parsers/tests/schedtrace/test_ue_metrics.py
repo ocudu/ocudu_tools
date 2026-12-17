@@ -124,6 +124,24 @@ class UeMetricsTest(unittest.TestCase):
         self.assertAlmostEqual(values["dl_mcs"], 65 / 3)
         self.assertEqual(values["dl_sched_brate"], 3500 * 8 / 0.01)
 
+    def test_ta_cmds(self):
+        with_ta = {**pdsch(0x4601, 20, 1000), "ta_cmds": [{"tag_id": 0, "ta_cmd": 31}, {"tag_id": 0, "ta_cmd": 33}]}
+        events = [slot(1000, ue_pdschs=[with_ta, pdsch(0x4602, 20, 1000)]),
+                  slot(11000, ue_pdschs=[{**pdsch(0x4601, 20, 1000), "ta_cmds": [{"tag_id": 0, "ta_cmd": 30}]}])]
+        self.assertEqual(ue_metrics.slot_items(events[0], self.cell)["ta_cmds"], [("0x4601", 1), ("0x4601", 1)])
+        agg, old = ue_metrics.Aggregator(), ue_metrics.Aggregator(ta_cmds=False)
+        for record, e in enumerate(events, 1):
+            for a in (agg, old):
+                a.add(record, e, ue_metrics.slot_items(e, self.cell))
+
+        def ta_cmds(rows):
+            return [(r[2], dict(zip(ue_metrics.UE_FIELDS, r[2:]))["ta_cmds"]) for r in rows]
+
+        self.assertEqual(ta_cmds(agg.ue_rows()), [("0x4601", 2), ("0x4602", 0), ("0x4601", 1)])
+        self.assertEqual(ta_cmds(agg.ue_totals(0.02)), [("0x4601", 3), ("0x4602", 0)])
+        # A format without Timing Advance Commands has no count, rather than 0.
+        self.assertEqual(ta_cmds(old.ue_totals(0.02)), [("0x4601", None), ("0x4602", None)])
+
     def test_round_half_up_rounds_as_std_round(self):
         # Halves round up, as std::round of METRICS, not to the even of round().
         self.assertEqual([ue_metrics.round_half_up(v) for v in (20.5, 13.5, 21.49, 0.0, None)], [21, 14, 21, 0, None])

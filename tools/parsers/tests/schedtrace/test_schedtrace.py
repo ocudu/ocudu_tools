@@ -277,6 +277,8 @@ class GeneratedTest(unittest.TestCase):
         self.assertEqual([i["type"] for i in brief[1]["inputs"]], [i["type"] for i in full[1]["inputs"]])
         self.assertEqual((brief[1]["slot_tx"], brief[1]["latency_us"]), (full[1]["slot_tx"], full[1]["latency_us"]))
         self.assertNotIn("srss", brief[1]["decision"])
+        # ue_metrics counts them.
+        self.assertEqual(brief[1]["decision"]["ue_pdschs"][0]["ta_cmds"], [{"tag_id": 0, "ta_cmd": 33}])
         self.assertEqual(brief[2], full[2])
 
     def test_grid_fields_exist(self):

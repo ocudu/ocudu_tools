@@ -98,10 +98,12 @@ tens of dB below the UE's CRC OKs, and `snr` below about -15 dB, while
 `metrics.json` `pucch_snr_db` stays above about 10 dB and SRs keep arriving. The
 UE is alive on PUCCH but did not transmit on the grant: a UE TX or DCI
 reception question, not gNB decoding or link quality. Compare against the CRC
-OKs of the same UE:
+OKs of the same UE; `--kinds pusch` rows carry their CRC's `snr` and `rsrp_dbfs`
+next to the grant:
 
 ```bash
-python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/schedtrace_ue_metrics.py <trace or run dir> --grants crc --rnti 0x4601
+python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/schedtrace_harq.py <trace or run dir> --timeline --rnti 0x4601 \
+  --after <t0> --before <t1> --kinds pusch
 python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/schedtrace_ue_metrics.py <trace or run dir> --rnti 0x4601 --period 0.01
 # SRs, PUCCH and CSI still arriving while PUSCH fails.
 python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/schedtrace_harq.py <trace or run dir> --timeline --rnti 0x4601 \
@@ -129,7 +131,8 @@ when retrieved, says `rlf-Cause` `randomAccessProblem` with `contentionDetected`
   KO onset lists each grant with its DCI, ss, VRBs, MCS, NDI, k2 and CRC.
 - NDI continuity per HARQ process across the KO window (same rows).
 - TA: `timeAlignmentTimer` in the RRC Setup CellGroupConfig, and the TA
-  commands in the schedtrace (`--timeline --kinds ta`, format 2.2 or later).
+  commands in the schedtrace (format 2.2 or later): `ta_cmds` per UE and period
+  of `schedtrace_ue_metrics.py`, each one in `--timeline --kinds ta`.
 - Closed-loop PUSCH power control: `enable_cl_loop_pw_control` in the CONFIG
   echo; when false, every TPC is 0 dB.
 

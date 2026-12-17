@@ -105,6 +105,7 @@ class SchedtraceSource:
             offsets = schedtrace.offsets(mm)
             if not offsets:
                 return
+            version = schedtrace.version(mm)
             try:
                 start = schedtrace.event_at(mm, offsets[0])
             except schedtrace.CorruptEventError:
@@ -120,7 +121,7 @@ class SchedtraceSource:
         args = [(str(path), lo, hi, 1 + i * chunk, _cell_dict(cell)) for i, (lo, hi) in enumerate(zip(bounds, bounds[1:]))]
         # Bins that span chunks, merged from the parts of each.
         bins: dict[tuple[int, int], dict[str, Any]] = {}
-        agg = ue_metrics.Aggregator()
+        agg = ue_metrics.Aggregator(ta_cmds=version is not None and version >= ue_metrics.TA_CMDS_FORMAT)
         # Kinds of slot items with rows, which get a dataset.
         seen: set[str] = set()
         mixed = Counter()
