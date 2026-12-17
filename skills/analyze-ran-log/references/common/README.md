@@ -11,14 +11,14 @@ The three axes, and where each lives:
 | Axis | Question | Where |
 |---|---|---|
 | **Semantics** | What *should* happen, per the standard? | **`common/`** (here) |
-| **Observation** | How does it *look* in this artifact? | `ocudu/`, `amari-ue/`, `pcap/`, `viavi/` |
-| **Alignment** | How do I line up several artifacts' observations? | `correlate/` |
+| **Observation** | How does it *look* in this artifact? | the per-type subtree of the artifact kind |
+| **Alignment** | How do I line up several artifacts' observations? | the cross-source correlation subtree |
 
 **How to use it:** `resolve.py` never selects `common/` — it is loaded *in
-addition* to a type subtree (or `correlate/`) when you need the protocol/procedure
+addition* to a type subtree (or the correlation subtree) when you need the protocol/procedure
 meaning behind an observation, an identifier definition, a 3GPP clause, or a FAPI
 message. A per-type doc points here for the shared semantics and keeps only its
 own log-line / tshark / UE-marker detail.
 
 MAC-NR and RLC-NR have no cross-artifact duplication to lift, so they live only
-in `pcap/reference/protocols/` as pcap dissection.
+in the pcap subtree as pcap dissection.
