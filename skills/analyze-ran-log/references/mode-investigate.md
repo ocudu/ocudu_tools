@@ -47,10 +47,8 @@ discriminating, or the symptom points across an interface, widen:
 Carry on until there is a diagnosis. Stop and ask the user only when:
 
 - confirming a hypothesis needs an OCUDU source change (a unit test, a temporary
-  log line). The source tree is read-only until the user authorizes it, for
-  the session: edit the `$ANALYZE_RAN_LOG_OCUDU_PATH` checkout in place, use a
-  throwaway worktree, or stay read-only. See `references/ocudu/source-code.md`
-  § Modifying the source;
+  log line): the source tree is read-only until the user authorizes it,
+  `references/ocudu/source-code.md` § Modifying the source;
 - the scope is ambiguous in a way the artifacts can't settle (which UE, which
   test of a CI job);
 - the artifacts can't take it further and the next step needs something only
@@ -80,8 +78,3 @@ When the investigation runs long, give a one-line status at each real finding
 Example of a side attribution: "gNB PUSCH `crc=KO` while the UE logged the
 transmission → the UE did send; the issue is gNB-side decode / ZMQ alignment, not
 UE DTX". No single artifact type can reach that conclusion.
-
-## Persist learnings
-
-Only if generalisable, per `references/self-maintenance.md`. Never persist the
-run-specific verdict.

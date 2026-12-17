@@ -76,11 +76,11 @@ A Retina `test_gnb[...]` directory typically contains:
 
 | Component dir | Artifacts | Type |
 |---|---|---|
-| `ocudu-gnb-*` / `ocudu-du-*` / `ocudu-cu-*` / `ocudu-cu-cp-*` / `ocudu-cu-up-*` | `gnb.log`/`du.log`/`cu*.log`, `stdout*.log`, `ocudu_*.yml`, `metrics.json` | `ocudu` |
+| `ocudu-gnb-*` / `ocudu-du-*` / `ocudu-cu-*` / `ocudu-cu-cp-*` / `ocudu-cu-up-*` / `ocudu-odu-*` / `ocudu-ocu-*` | `gnb.log`/`du.log`/`cu*.log`, `stdout*.log`, `ocudu_*.yml`, `metrics.json` | `ocudu` |
 | (the same dirs) | `*.pcap` (`ngap`/`f1ap`/`e1ap`/`mac`/`rlc`) | `pcap` |
 | `amarisoft-ue-*` | `ue.log`, `stdout.log`, `amarisoft_ue.cfg` | `amari-ue` |
 | VIAVI tester output | `*_Command_Log*.txt`/`.zip` | `viavi` |
-| `amarisoft-mme-*` / `amarisoft-5gc-*` | `<ts>/` or `mme/<ts>/`: `mme.log`, `stdout_mme.log`, `amarisoft_mme.cfg` | no type yet; grep it |
+| `amarisoft-mme-*` / `amarisoft-5gc-*` | `<ts>/` or `mme/<ts>/`: `mme.log`, `stdout_mme.log`, `amarisoft_mme.cfg` | no type yet: light-touch greps only (`[NAS]` Registration/Service/PDU session/Deregistration, `[NGAP]`, `[GTPC]`, `[E]`), capped at 200 lines |
 | (each component dir) | `agent-log-*.log`: Retina agent, SUT lifecycle | read directly |
 | (top level) | `testbed.json`, `test.html` | read directly |
 
@@ -113,11 +113,7 @@ A Retina `test_gnb[...]` directory typically contains:
 - Commands under `references/` start with the skill-directory variable, which
   the shell does not define: replace it with the directory of the resolve
   command above.
-- Clocks: same-process logs and pcaps (and ZMQ/co-located UE↔gNB) share one
-  clock; off-host sources (VIAVI tester, remote 5GC, a UE sim on another box)
-  may be offset. Measure the offset per run before comparing wall-clocks, and
-  prefer the clock-independent **(SFN.slot, RNTI)** key. Details and the
-  capinfos/tshark display-TZ trap: `references/correlate/cross-correlation.md`.
+- Before comparing wall-clocks across sources: `references/correlate/cross-correlation.md` § Clocks.
 - In multi-UE runs, scope by UE identifier (`ue=N`, `c-rnti=0xNNNN`, UE-id,
   `--rnti`) early; the cross-product over UEs is large.
 

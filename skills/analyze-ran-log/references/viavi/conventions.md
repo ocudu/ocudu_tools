@@ -15,9 +15,8 @@ control/observation channel for an OCUDU test, not an OCUDU app log. See
 
 ## Subtree layout
 
-`troubleshooting/` holds the failure playbooks (random-access, ue-attach,
-radio-link, throughput); `investigate.md` § symptom → playbook picks one.
-random-access and ue-attach pair with an expected-sequence doc in `reference/`.
+Only `random-access` and `ue-attach` have a `reference/` expected-sequence doc;
+the `radio-link` and `throughput` playbooks stand alone.
 
 ## Resolve & scope
 

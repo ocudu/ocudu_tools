@@ -21,12 +21,6 @@ can serve UEs — the first thing that must succeed in a run.
 In `stdout.log` the milestone is `N2: Connection to AMF on <ip>:<port>
 completed` followed by `==== gNB started ===`.
 
-## Diagnosing failures
-
-For failure markers (SCTP connect failure, NGSetupFailure cause, dropped
-association) and the investigation checklist, see
-`../troubleshooting/ngap-amf-connection.md`.
-
 ## Cross-references
 
 - `config-format.md` — § Field reference (`cu_cp.amf.*` rows).

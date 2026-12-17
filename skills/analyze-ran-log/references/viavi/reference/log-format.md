@@ -60,13 +60,13 @@ A clean run ends with `C: DISCONNECT 0x00 OK`, possibly followed by
 
 | Event line (after `I: CMPI`) | Meaning |
 |---|---|
-| `L2 Random Access Initiated :UE Id:N (<trigger>: Cell Id C, Dl Freq F, SSB Id S)` | PRACH started. `<trigger>` ∈ `Connection Establish`, `Handover`, `SR MAX Exceeded`, `SR NO Resource`. `Dl Freq` is in 100-kHz units (`37050` = 3705.0 MHz) |
-| `L2 Random Access Complete :UE Id:N (TC-RNTI: 0xXXXX, TimingAdv: T, PreambleTxCount: P)` | PRACH succeeded; `PreambleTxCount` = attempts needed |
+| `L2 Random Access Initiated :UE Id:N (<trigger>: Cell Id C, Dl Freq F, SSB Id S)` | PRACH started; `<trigger>` values: `random-access.md`. `Dl Freq` is in 100-kHz units (`37050` = 3705.0 MHz) |
+| `L2 Random Access Complete :UE Id:N (TC-RNTI: 0xXXXX, TimingAdv: T, PreambleTxCount: P)` | PRACH succeeded |
 | `L2 Random Access Error :UE Id:N (Result: <reason>, TC-RNTI: -, …, PreambleTxCount: P)` | PRACH failed; e.g. `Result: Max_Preambles_Exceeded` |
 | `L2 Random Access Cancelled :UE Id:N (…)` | PRACH aborted |
 | `RRC Cell Selection: UE Id: N` (+ `Cell Info:` body) | UE (re)selected a cell |
 | `RRC Handover Complete: UE Id: N` (+ `Old/New Cell Info:` body) | HO finished onto the new cell |
-| `RRC RRC Connection Re-establishment Started: UE Id: N` | Reestablishment began (often right after an RA error) |
+| `RRC RRC Connection Re-establishment Started: UE Id: N` | Reestablishment began |
 | `RRC UE Id:N: RRC Re-establishment Dropped (…): Check whether RRC_DISABLE_CONNECTION_REESTABLISHMENT setp enabled or UE not registered` | Reestablishment not attempted |
 | `RRC UE Id:N: User Triggered RRC Re-establishment Error (…): AS security not activated …` | Reestablishment refused before AS security / DRB setup |
 | `MTE 0 NR LOWER LAYER FAILURE IND:UE Id:N` | Radio link lost below RRC (RLF) |

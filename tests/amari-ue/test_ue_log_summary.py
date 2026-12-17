@@ -185,6 +185,20 @@ class UeLogSummaryTest(unittest.TestCase):
         res = run("resolve.py", str(ue.parent), "--json")
         self.assertIn("metrics.json", json.loads(res.stdout)["present"])
 
+    def test_empty_sibling_resolves_to_ue_log(self):
+        ue = self.make_run("run")
+        (ue.parent / "metrics.json").write_text("")
+        res = run("resolve.py", str(ue.parent / "metrics.json"), "--json")
+        report = json.loads(res.stdout)
+        self.assertTrue(report["ok"], report)
+        self.assertEqual(report["run_dir"], str(ue.parent.resolve()))
+
+    def test_empty_ue_log_bails(self):
+        ue = self.root / "ue.log"
+        ue.write_text("")
+        res = run("resolve.py", str(ue), "--json")
+        self.assertIn("ue.log is empty", json.loads(res.stdout)["bail"])
+
 
 if __name__ == "__main__":
     unittest.main()

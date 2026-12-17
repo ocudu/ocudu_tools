@@ -37,6 +37,5 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/pcap/correlate_run.py <run-dir> \
 
 ## Cross-references
 
-- `../reference/handover.md` — the expected HO sequence + variants this walks against.
 - `../reference/protocols/ngap.md`, `../reference/protocols/f1ap.md`, `../reference/protocols/mac.md`
 - `../reference/cross-pcap-correlation.md`

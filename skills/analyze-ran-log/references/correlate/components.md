@@ -24,20 +24,10 @@ test_gnb[<params>]/
 `scripts/correlate/resolve.py` resolves all of this (latest run subdir per
 component, flat fallback, artifact list, clock anchors).
 
-## Routing table
+## Routing
 
-| Component dir prefix | Role | Type |
-|---|---|---|
-| `ocudu-gnb-*` | integrated gNB | `ocudu` |
-| `ocudu-du-*` | DU (split) | `ocudu` |
-| `ocudu-cu-*`, `ocudu-cu-cp-*`, `ocudu-cu-up-*` | CU / CU-CP / CU-UP (split) | `ocudu` |
-| `ocudu-odu-*`, `ocudu-ocu-*` | O-DU / O-CU variants | `ocudu` |
-| (any of the above) `*.pcap` | NGAP/F1AP/E1AP/MAC/RLC captures | `pcap` |
-| `amarisoft-ue-*` | UE simulator | `amari-ue` |
-| `amarisoft-5gc-*` / `amarisoft-mme-*` | 5GC / MME | light-touch (future `amari-5gc` type) |
-
-All OCUDU app logs share the same log format, so `ocudu` handles
-`gnb.log`, `du.log`, `cu*.log` alike.
+Component dir → type: `SKILL.md` § Resolve & classify. All OCUDU app logs share
+the same log format, so `ocudu` handles `gnb.log`, `du.log`, `cu*.log` alike.
 
 ## testbed.json
 
@@ -51,15 +41,3 @@ valid JSON, so it cannot be `json.load`ed. `utils.parse_testbed()` extracts
 Multi-UE tests list every UE (`amarisoft-ue-1 … -64`) on one IP with incrementing
 ports — they are virtual UEs inside one `lteue` process.
 `scripts/correlate/resolve.py` collapses them to a range line.
-
-## 5GC light-touch (until an `amari-5gc` type exists)
-
-`mme.log` uses the Amarisoft format (`HH:MM:SS.mmm [LAYER] ...`, UTC, with a
-`# Started on` anchor). Useful greps:
-```bash
-grep -nE "\[NAS\].*(Registration|Service|PDU session|Deregistration)" mme.log | head -50
-grep -nE "\[NGAP\]|\[GTPC\]|\[E\]" mme.log | head -50
-```
-The 5GC NAS UEID (e.g. `[NAS] UL 0064`) maps to the gNB `amf_ue=` (0x0064 = 100).
-Keep 5GC findings light here; deep 5GC log knowledge belongs in a future
-`amari-5gc` type.

@@ -6,9 +6,6 @@ The `mac.pcap` captures every MAC-NR PDU emitted by the DU (UL and DL).
 Useful for inspecting RACH outcomes (RAR), BSR/CR exchanges, scheduling
 patterns per RNTI, and HARQ feedback at the MAC-PDU level.
 
-Note: PHY-level events (PRACH detection, CQI, BLER) are **not** in the pcap.
-For PRACH detection failures, fall back to logs.
-
 ## Key tshark filters
 
 > **Required for `mac.pcap`:** add `--enable-heuristic mac_nr_udp` to every
@@ -46,7 +43,7 @@ tshark -r mac.pcap --enable-heuristic mac_nr_udp -T fields -e mac-nr.rnti | sort
 
 ## Common signatures
 
-- **No RAR after PRACH**: pcap can't show PRACH itself, but absence of any
+- **No RAR after PRACH**: absence of any
   `mac-nr.rar` near the expected attach time means the DU never built a RAR.
   Check logs for `PRACH` detection or `RA-RNTI` events.
 - **Repeated MAC PDUs to the same RNTI with no UL response**: UE never

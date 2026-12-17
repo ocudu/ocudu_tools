@@ -35,9 +35,14 @@ joining sources.
   1 h ahead of the gNB log). Their statuses then mean nothing; subtract the
   offset before comparing wall-clocks.
 - **So: prefer the clock-independent key `(SFN.slot, RNTI)` + RNTI/TC-RNTI chains
-  (below).** Before any wall-clock compare against an off-host source, measure Δ
-  from one uniquely-matched event (RNTI/TC-RNTI, NGAP setup); don't assume 0.
-  Helper: `align_clocks.py` (`overview.md` § clock / slot alignment).
+  (below).** `align_clocks.py` verifies the same-clock sources and the UE↔gNB PHY
+  slot alignment (`overview.md` § clock / slot alignment); it does **not** measure
+  an off-host offset, and no tool does. For an off-host source, avoid wall-clock
+  entirely (preferred), or derive Δ by hand from one uniquely-matched event pair
+  (RNTI/TC-RNTI, NGAP setup; for VIAVI the `Random Access Complete` TC-RNTI ↔ the
+  gNB's `c-rnti=`, `ue-identity-map.md` § Joining via the VIAVI log) and say so;
+  don't assume 0. A wall-clock gap involving an unmeasured off-host source is not
+  evidence.
 - **Display-TZ trap:** `capinfos`/`tshark` print frames in the host's local TZ (a
   CEST host shows `16:27:17` for the frame above). Use raw `frame.time_epoch`;
   treat container log strings as UTC. `utils.epoch_to_utc()` does it right.
@@ -90,13 +95,10 @@ Notes and caveats:
   `(slot,rnti)` ⇒ the UE *did* transmit → gNB-side decode / ZMQ-sample issue,
   **not** a UE DTX. gNB `crc=KO sinr=inf` *without* a UE TX ⇒ true DTX.
   (`correlate_radio.py` labels these `rx-ko/ue-tx` vs `rx-ko/ue-silent`.)
-- **PUCCH**: the gNB logs every occasion and resource it checks, the UE only what it sends. A gNB PUCCH shows
-  no UE TX when `sinr=-inf` or no field holds valid UCI (`sr=no`, payloads of 2s such as `ack=2`,
-  `csi1=2222`). Without a UE TX, one with a HARQ-ACK field is `ue-missed-dl`: a PDSCH was scheduled and the UE
-  missed its PDCCH (DL DTX; tracks PDSCH `ue-missing-rx`), or the UE no longer uses the RNTI, e.g. after a
-  reestablishment or handover, while the gNB still schedules it: check `ue.log` for the RNTI. Others (SR, CSI) are `no-detection`; a second
-  resource of a paired `(slot,rnti)` is `gnb-extra-rx`; neither is a fault. The UE logs RNTI `0000` for the
-  Msg4 HARQ-ACK; the script gives it the RNTI of that UE id's last UL TX (the Msg3 TC-RNTI).
+- **PUCCH**: the gNB logs every occasion and resource it checks, the UE only what
+  it sends, so an unpaired gNB PUCCH is often not a fault. `ue-missed-dl` tracks
+  PDSCH `ue-missing-rx`. Classes, the no-UE-TX rule and the Msg4 RNTI `0000` rule:
+  `correlate_radio.py --help`.
 - **RACH contention**: two UE PUSCH at the same `(slot, tc-rnti)` from different
   UEIDs, one gNB event → collision (`ue-extra-tx/contention`); expected in
   multi-UE attach, not a fault.

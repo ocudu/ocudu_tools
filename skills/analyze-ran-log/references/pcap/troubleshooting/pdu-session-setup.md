@@ -31,7 +31,6 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/pcap/correlate_run.py <run-dir> --around <T0
 
 ## Cross-references
 
-- `../reference/pdu-session-setup.md` — the expected sequence this walks against.
 - `../reference/protocols/ngap.md`
 - `../reference/protocols/e1ap.md`
 - `../reference/protocols/f1ap.md`

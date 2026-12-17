@@ -72,9 +72,9 @@ For the full per-protocol code tables, see the protocol files under
 
 ## Why this format matters for analysis
 
-- **No PHY**. PRACH detection cannot be observed in `mac.pcap`; only the
-  resulting `RACH-RAR` MAC PDU (if it was sent) is visible. To debug PRACH
-  itself, fall back to logs.
+- **No PHY**. PRACH detection, CQI and BLER cannot be observed in `mac.pcap`;
+  only the resulting `RACH-RAR` MAC PDU (if it was sent) is visible. To debug
+  PRACH itself, fall back to the gNB log.
 - **No SCTP**. NGAP/F1AP/E1AP retransmissions and SCTP-level events are
   invisible. AMF "connection drop" events appear only in logs.
 - **No IP**. GTP-U tunnel traffic does not show up; only the E1AP control
@@ -86,7 +86,7 @@ For the full per-protocol code tables, see the protocol files under
 
 ```bash
 capinfos -aeucz <file.pcap>            # counts, duration, time range
-tshark -r <file.pcap> -V -c 1          # confirm dissector binding (first frame)
+tshark -r <file.pcap> -V -c 1 | head -40   # dissector binding: wireshark-upper-pdu block + inner protocol tree
 tshark -r <file.pcap> -q -z io,phs     # protocol hierarchy stats
 file <file.pcap>                       # confirm magic header
 ```

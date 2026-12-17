@@ -4,25 +4,11 @@ Facts particular to `pcap` artifacts.
 
 ## Subtree layout
 
-Debugging is symptom-first, so the procedure docs split by role (mirroring the
-`ocudu` subtree):
-
-- **`troubleshooting/`** — per-procedure failure playbooks (failure markers +
-  tshark checklist) for random-access, registration, pdu-session-setup, handover,
-  ue-context-release. Start here from a symptom; each cites the expected-sequence
-  `reference/` doc it needs.
-- **`reference/`** — lazily-loaded knowledge: the format ref (`pcap-format.md`),
-  the tshark recipe index (`tshark-recipes.md`), cross-pcap correlation
-  (`cross-pcap-correlation.md`), the per-protocol pcap-observation refs
-  (`protocols/` — tshark filters + field tables for f1ap/e1ap/ngap/mac/rlc plus
-  `general.md`), and the expected across-pcaps sequences + vocabulary for the
-  procedures (sequence + cause-IE / trigger vocabulary **only**; failure markers
-  live in the paired `troubleshooting/` doc).
-- top level — the entry point (`conventions.md`) and the three activity slots
-  (`overview.md`, `query.md`, `investigate.md`) that the mode playbooks pull from.
-
-The `investigate.md` § symptom → playbook dispatch table maps each symptom
-to the `troubleshooting/` doc to load.
+Beyond `SKILL.md`'s layout: `reference/` also holds `pcap-format.md` (the
+Upper-PDU format), `cross-pcap-correlation.md`, and `protocols/` (per-protocol
+tshark filters and field tables, plus `general.md`). A `reference/<proc>.md`
+holds only the across-pcaps sequence and trigger/cause-IE vocabulary; failure
+markers live in its `troubleshooting/` sibling.
 
 ## Resolve & scope
 

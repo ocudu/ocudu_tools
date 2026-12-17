@@ -2,11 +2,8 @@
 
 ## File: ocudu_gnb.yml
 
-The config file the OCUDU gNB was started with. Retina builds it by
-concatenating templates — there are usually multiple `log:`, `metrics:`,
-`pcap:`, and `cu_cp:` blocks, separated by visible SPDX comment headers but
-**not** by `---` YAML document separators. The parser treats them as one
-document and **later keys override earlier ones**.
+The config file the OCUDU gNB was started with, concatenated from Retina
+templates (§ Multi-document gotcha).
 
 This is what the user sees on disk — it is the **input**, not the effective
 config. The effective config (with defaults filled in) is echoed at the top of
@@ -123,11 +120,14 @@ When a user asks "why do I not see X in the log?", first check the matching
 
 ### Multi-document gotcha
 
-The YAML in `ocudu_gnb.yml` is **not** standard multi-document YAML. There are
-no `---` separators — Retina just concatenates strings. This means:
+The YAML in `ocudu_gnb.yml` is **not** standard multi-document YAML. Retina
+concatenates templates with no `---` separators; the parser treats them as one
+document and **later keys override earlier ones**. This means:
 
-- Comments and SPDX banners appear in the middle of the document.
-- Some keys (like `log:` and `metrics:`) appear two or three times.
+- Comments and SPDX banners appear in the middle of the document, between the
+  template blocks.
+- Some keys (`log:`, `metrics:`, `pcap:`, `cu_cp:`) appear two or three times;
+  the last wins (e.g. `all_level: info` then `all_level: warning`).
 - Tools like `yq '.log'` will silently return only the **last** `log:` map.
 
 If you need merged-view, parse the file as raw YAML with PyYAML's loader and

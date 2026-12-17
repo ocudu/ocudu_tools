@@ -30,12 +30,12 @@ tshark -r <file.pcap> \
   | head -n 200
 ```
 
-If the result exceeds 200 rows, narrow further (add a
-`frame.time_epoch >= X && <= Y` clause, restrict to one UE, restrict to one
-procedure code) or run it through a helper script that produces a compact summary.
+If the result exceeds 200 rows, narrow further (add
+`-Y 'frame.time_epoch >= X && frame.time_epoch < Y'`, restrict to one UE, restrict
+to one procedure code) or run it through a helper script that produces a compact summary.
 
-Canonical filters and field names: `reference/tshark-recipes.md` and
-`reference/protocols/<proto>.md`.
+Canonical filters and field names: `reference/protocols/<proto>.md`; format
+quick checks: `reference/pcap-format.md` § Quick checks.
 
 ## answer notes
 

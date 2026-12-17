@@ -6,7 +6,7 @@ analysis — where a new `pcap` learning goes.
 Match the surrounding format; no dates/timestamps.
 
 - new/changed tshark filter or field → `reference/protocols/<proto>.md` § Key
-  tshark filters (or `reference/tshark-recipes.md` if cross-cutting). A changed
+  tshark filters (or `query.md` § execute if cross-cutting). A changed
   procedure **code/name** is artifact-agnostic → `../common/protocols/<proto>.md`
   § Procedures and codes; also mirror it in `PROC_CODE_NAMES` of
   `scripts/_lib/parsers/ran/procedures.py` (the `parsers.ran` package of this
@@ -17,8 +17,8 @@ Match the surrounding format; no dates/timestamps.
 - Upper-PDU framing or dissector quirk → `reference/pcap-format.md`
 - failure marker / tshark checklist step → `troubleshooting/<proc>.md`;
   expected across-pcaps sequence or trigger/cause-IE vocabulary →
-  `reference/<proc>.md`. Keep the two paired: a `reference/` doc carries the
-  sequence and points to its `troubleshooting/` sibling for diagnosis.
+  `reference/<proc>.md`. Keep the two paired: each intro carries one pointer to
+  its sibling.
 - cross-protocol correlation pattern → `reference/cross-pcap-correlation.md`
 - a new procedure → add the `reference/<name>.md` + `troubleshooting/<name>.md`
   pair and a dispatch row to `investigate.md` § symptom → playbook

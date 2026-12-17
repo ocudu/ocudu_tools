@@ -16,14 +16,7 @@ summary-block template) live in `references/<kind>/overview.md`.
 
 ## Phase A — inventory
 
-Resolve the input if not already done (`SKILL.md` § Resolve & classify). For a
-whole run, that is:
-
-```bash
-python3 ${CLAUDE_SKILL_DIR}/scripts/resolve.py <run-dir>
-```
-
-Note which components and artifacts are present (for a whole run, resolve also
+Resolve the input if not already done (`SKILL.md` § Resolve & classify). Note which components and artifacts are present (for a whole run, resolve also
 prints each source's clock anchor). This drives everything below. A single-artifact input skips straight to Phase B for
 its one type.
 
@@ -36,13 +29,7 @@ references/<kind>/overview.md
 ```
 
 It names the summary script to run and the summary-block template to fill.
-Map component → kind with the table in `SKILL.md` § Resolve & classify
-(`ocudu-*` → `ocudu`, `amarisoft-ue-*` → `amari-ue`, `*.pcap` → `pcap`,
-`*_Command_Log*` → `viavi`).
-
-`amarisoft-mme-*` / `amarisoft-5gc-*` has no type yet — light-touch only: grep
-`mme.log` (Retina: `amarisoft-mme-N/<ts>/mme.log` or `amarisoft-5gc-N/mme/<ts>/mme.log`) for
-registration / PDU-session / NGAP / `[E]` lines, capped at 200 lines.
+Map component → kind with the table in `SKILL.md` § Resolve & classify.
 
 Capture one headline per component.
 
@@ -92,7 +79,3 @@ anomalies come from Phase C.
 If anomalies were found, end with one line offering to investigate the most
 significant one (`mode-investigate.md`, reusing the script output already gathered). A
 clean run ends with the overview.
-
-## Persist learnings
-
-Only if generalisable — route per `references/self-maintenance.md`.

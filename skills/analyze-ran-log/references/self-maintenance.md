@@ -26,6 +26,7 @@ Before editing, classify what you learned:
    log signal to measure each. Do **not** write the conclusion from the specific
    log under analysis (e.g. "X dominated", "the bottleneck was Y here"). Frame it
    as "this latency/behaviour can come from A/B/C — check signal Z to tell which".
+   Never persist the run's verdict or run-specific findings.
 2. **Does it depend on log lines that exist only on a work branch?** If a
    parser/profiler keys on trace points not yet merged to mainline, keep that
    tooling in a **temp script** (e.g. under `/tmp`), not in `scripts/<type>/`.
@@ -73,6 +74,8 @@ If item 1 fails, or item 3 or 4 applies, do not edit the skill.
   layout) → `references/ci-retrieval.md`.
 
 ### Layering — the dependency direction is one-way
+
+What `common/` holds versus the type subtrees: `common/README.md`.
 
 The subtrees form layers; a doc may link **down** (to a more general layer) but
 **never up**:

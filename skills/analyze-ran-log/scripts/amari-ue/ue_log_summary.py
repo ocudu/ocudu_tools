@@ -20,6 +20,7 @@ Usage:
 """
 
 import argparse
+import fnmatch
 import itertools
 import json
 import re
@@ -41,6 +42,11 @@ HEAD_RE = re.compile(
 )
 
 
+def is_ue_log_name(path: Path) -> bool:
+    """True if path is named like a UE log (ue.log, ue0.log, ...)."""
+    return fnmatch.fnmatch(path.name, "ue*.log")
+
+
 def is_ue_log_head(path: Path, n_lines: int = 60) -> bool:
     """True if the first lines of path look like an Amarisoft UE log."""
     try:
@@ -56,7 +62,8 @@ def resolve_ue_log(path_str: str) -> Path:
     p = Path(path_str).resolve()
 
     if p.is_file():
-        if is_ue_log_head(p) or p.stat().st_size == 0:
+        # An empty file stands for the UE log only by name; an empty sibling such as metrics.json must not.
+        if is_ue_log_head(p) or (p.stat().st_size == 0 and is_ue_log_name(p)):
             return p
         # A sibling artifact (stdout.log, amarisoft_ue.cfg) stands for its run directory.
         if (p.parent / PRIMARY).is_file() and p.name != PRIMARY:

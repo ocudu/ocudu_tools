@@ -12,8 +12,8 @@ For diagnosing a *failed* attach, see `../troubleshooting/ue-attach.md`.
 ## Expected sequence (one UE)
 
 ```
-L2 Random Access Initiated :UE Id:N (Connection Establish: Cell Id C, Dl Freq F, SSB Id S)
-L2 Random Access Complete  :UE Id:N (TC-RNTI: 0xXXXX, TimingAdv: T, PreambleTxCount: P)
+L2 Random Access Initiated :UE Id:N (Connection Establish: …)
+L2 Random Access Complete  :UE Id:N (TC-RNTI: 0xXXXX, …)
 MTE 0 NR CONNECTION IND:UE Id:N
 MTE 0 NR REGISTRATION IND:UE Id:N
     Selected PLMN: 00101F

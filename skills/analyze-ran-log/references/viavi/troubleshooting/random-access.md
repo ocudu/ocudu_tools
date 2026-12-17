@@ -1,6 +1,6 @@
 # Troubleshooting: random access (VIAVI)
 
-Failure playbook for clustered RA errors. For the RA line shapes and counting
+Failure playbook for clustered RA errors. For the RA triggers and counting
 (the expected-sequence / vocabulary view), see `../reference/random-access.md`.
 
 ## Failure markers

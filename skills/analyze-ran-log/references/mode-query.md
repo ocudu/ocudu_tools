@@ -23,7 +23,7 @@ Restate the question in one sentence, then decide:
 
 - **Cross-artifact** — the answer requires lining up ≥2 sources. Read
   `references/correlate/query.md`, which owns the cross-artifact question→script
-  table and the join-key model.
+  table.
 
 Ask via `AskUserQuestion` only when scoping is genuinely ambiguous (e.g. a
 multi-UE run and the question names no UE) — and list the candidate RNTIs/UE-IDs
@@ -52,7 +52,3 @@ confirmed the scope was right; until then it's evidence of a bad filter.
 Question answered or marked unanswerable; the user drives what's next. If the
 answer itself exposes a failure worth chasing, end with one sentence offering
 to investigate it (`mode-investigate.md`).
-
-## Persist learnings
-
-Only if generalisable — route per `references/self-maintenance.md`.

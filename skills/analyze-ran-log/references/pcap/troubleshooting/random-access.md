@@ -2,9 +2,8 @@
 
 RA fails or stalls across the pcaps — no RAR, no Msg3, or the RRC Setup never
 comes back. For the **expected across-pcaps sequence** this walks against, see
-`../reference/random-access.md`. Recall the RA is mostly invisible in pcaps
-(Msg1/PRACH is a PHY event) — for PRACH detection failures the pcap is empty,
-fall back to the gNB log.
+`../reference/random-access.md`. PRACH is not in the pcap:
+`../reference/pcap-format.md` § Why this format matters.
 
 ## Failure markers
 
@@ -31,7 +30,6 @@ tshark -r f1ap.pcap -Y 'f1ap.procedureCode == 11' \
 
 ## Cross-references
 
-- `../reference/random-access.md` — the expected RA sequence this walks against.
 - `../reference/protocols/mac.md` — MAC fields used here.
 - `../reference/protocols/f1ap.md` — F1AP procedures.
 - `../reference/cross-pcap-correlation.md` — joining MAC and F1AP by RNTI.

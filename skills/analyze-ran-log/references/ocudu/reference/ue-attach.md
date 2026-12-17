@@ -44,14 +44,6 @@ see `../troubleshooting/ue-attach-failure.md`.
 After step 31 the UE is fully attached and DRBs are operational. The gNB's
 `[GTPU]` lines start showing UL/DL SDUs flowing.
 
-## Diagnosing failures
-
-For failure markers (which step is missing → likely cause), the investigation
-checklist, and multi-UE `Initial Context Setup OK K/N` gap analysis, see
-`../troubleshooting/ue-attach-failure.md`. A missing MSG4/ConRes (step 6) is a
-fallback-scheduling problem → `../troubleshooting/ue-fallback-scheduling-issues.md`.
-
 ## Cross-references
 
 - `pdu-session-setup.md` — the DRB/bearer setup that overlaps steps 25–29.
-- `../troubleshooting/ue-attach-failure.md` — attach failure dispatch.

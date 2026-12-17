@@ -29,6 +29,5 @@ tshark -r f1ap.pcap -Y 'f1ap.procedureCode == 6'
 
 ## Cross-references
 
-- `../reference/ue-context-release.md` — the expected release sequences + cause-IE table this walks against.
 - `../reference/protocols/ngap.md`, `../reference/protocols/f1ap.md`, `../reference/protocols/e1ap.md`
 - `../reference/cross-pcap-correlation.md`

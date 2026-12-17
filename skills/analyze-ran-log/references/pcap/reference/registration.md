@@ -27,12 +27,6 @@ f1ap.pcap   UEContextSetupResponse
 ngap.pcap   InitialContextSetupResponse
 ```
 
-## Diagnosing failures
-
-For failure markers (including the empty-`DUtoCURRCContainer` / `rrcReject`
-admission rejects) and the tshark checklist, see
-`../troubleshooting/registration.md`.
-
 ## Cross-references
 
 - `protocols/ngap.md` — NGAP procedure codes and cause IEs.

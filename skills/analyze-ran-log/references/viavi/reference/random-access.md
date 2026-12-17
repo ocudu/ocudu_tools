@@ -7,16 +7,11 @@ Random access is the most common VIAVI failure signal and the entry point for
 most attach/mobility problems. Every PRACH attempt is an `I: CMPI L2 Random
 Access …` line keyed by `UE Id:<N>`.
 
-## Line shapes
+## Triggers and fields
 
-```
-L2 Random Access Initiated :UE Id:N (<trigger>: Cell Id C, Dl Freq F, SSB Id S)
-L2 Random Access Complete  :UE Id:N (TC-RNTI: 0xXXXX, TimingAdv: T, PreambleTxCount: P)
-L2 Random Access Error     :UE Id:N (Result: <reason>, TC-RNTI: -, TimingAdv: -, PreambleTxCount: P)
-L2 Random Access Cancelled :UE Id:N (…)
-```
+Line shapes (Initiated / Complete / Error / Cancelled): `log-format.md` § CMPI events.
 
-`<trigger>` tells you *why* the UE did RA:
+The Initiated line's `<trigger>` tells *why* the UE did RA:
 
 | Trigger | Cause |
 |---|---|

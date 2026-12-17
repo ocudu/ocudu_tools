@@ -26,7 +26,9 @@ UL kinds (PUSCH/PUCCH/PRACH — UE transmits, gNB receives):
   - ue-missed-dl           : gNB PUCCH with a HARQ-ACK field, sinr=-inf or no
                              valid UCI (ack=2..), and no UE TX -> a PDSCH was
                              scheduled but the UE missed its PDCCH (DL DTX),
-                             or no longer uses the RNTI (check ue.log for it)
+                             or no longer uses the RNTI, e.g. after a
+                             reestablishment or handover, while the gNB still
+                             schedules it (check ue.log for it)
   - no-detection           : other gNB PUCCH with sinr=-inf or no valid UCI
                              (sr=no) and no UE TX -> an SR or CSI occasion the
                              UE did not use; not an anomaly

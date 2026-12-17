@@ -52,11 +52,6 @@ f1ap.pcap (tgt DU)  ULRRCMessageTransfer (RRCReconfigurationComplete)
 f1ap.pcap (src DU)  UEContextReleaseCommand / Complete
 ```
 
-## Diagnosing failures
-
-For failure markers (which step is missing → likely cause) and the tshark
-checklist, see `../troubleshooting/handover.md`.
-
 ## Cross-references
 
 - `protocols/ngap.md`, `protocols/f1ap.md`, `protocols/mac.md`

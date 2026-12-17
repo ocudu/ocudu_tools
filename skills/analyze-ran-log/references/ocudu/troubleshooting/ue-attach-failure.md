@@ -83,7 +83,6 @@ Do not build this from `ocudu_log_search.py`: it stops at its `--max-lines` cap
 
 ## Cross-references
 
-- `../reference/ue-attach.md` — the expected attach sequence this walks against.
 - `ue-fallback-scheduling-issues.md` — MSG4/ConRes never scheduled (step 6).
 - `no-user-plane.md` — attach reached RRC but DRBs/data never came up.
 - `phy-issues.md` — PRACH / MSG3 radio-side failures.

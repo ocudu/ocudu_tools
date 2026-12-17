@@ -170,6 +170,8 @@ scenario script). Full structure and field reference: `config-format.md`.
 
 ## Key grep recipes
 
+Handover and reestablishment greps: `handover.md`.
+
 ```bash
 # NAS state transitions (all)
 grep -n "New state" ue.log
@@ -182,12 +184,6 @@ grep -n "\[RRC\]" ue.log | grep -v "^#"
 
 # Key DCCH messages
 grep -n "\[RRC\].*DCCH-NR:" ue.log
-
-# Handovers (reconfigurationWithSync appears in body)
-grep -n "reconfigurationWithSync {" ue.log
-
-# RRC reestablishment messages
-grep -n "\[RRC\] .* RRC reestablishment" ue.log
 
 # PRACH attempts
 grep -n "PRACH:" ue.log

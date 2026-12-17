@@ -42,7 +42,6 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/pcap/correlate_run.py <run-dir> --protocols 
 
 ## Cross-references
 
-- `../reference/registration.md` — the expected registration sequence this walks against.
 - `../reference/protocols/ngap.md` — NGAP procedure codes and cause IEs.
 - `../reference/protocols/f1ap.md` — F1AP UE-context lifecycle.
 - `../reference/cross-pcap-correlation.md`.

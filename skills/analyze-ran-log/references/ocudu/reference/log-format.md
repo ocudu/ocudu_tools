@@ -50,7 +50,7 @@ YYYY-MM-DDTHH:MM:SS.uuuuuu [LAYER   ] [LVL] MESSAGE
 ```
 
 - **Timestamp**: ISO-8601 with microsecond precision, no timezone suffix
-  (local time of the host).
+  (local time of the host; UTC in Retina containers).
 - **Layer tag**: 8 chars, space-padded, in square brackets. Common tags listed
   below.
 - **Level**: `D` (debug), `I` (info), `W` (warning), `E` (error). There is no

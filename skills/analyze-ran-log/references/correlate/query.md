@@ -2,9 +2,6 @@
 
 For answers that require lining up ≥2 sources.
 
-Read `cross-correlation.md` first if not already loaded — the join-key model below
-is only a summary of it.
-
 ## question → tool
 
 | Question | Tool |
@@ -22,20 +19,6 @@ Scripts live in `${CLAUDE_SKILL_DIR}/scripts/correlate/` and are run with
 
 ## anchor on the right key
 
-Matching-key priority (full model in `cross-correlation.md`):
-
-- **radio events** → `(SFN.slot, RNTI)` at the PHY layer — exact, and immune to
-  clock skew. Prefer this whenever both sides report slots.
-- **UE identity** → the Amarisoft UEID / C-RNTI chain (`ue-identity-map.md`). The
-  UEID is stable across a handover; the C-RNTI is not.
-- **CP events / pcap** → wall-clock UTC (raw `frame.time_epoch`), only after
-  `align_clocks.py` has established the offset.
-
-## scoping
-
-Scope by `--rnti` **early** in multi-UE runs. Cap output; spill large join tables
-to the `correlate-` prefixed cache file and report its path.
-
-When a correlation needs one side's parsing detail, load that per-artifact subtree
-in addition (`../ocudu/query.md`, `../amari-ue/query.md`, `../pcap/query.md`) —
-this type is permitted to reach into the siblings it joins.
+Matching-key priority: `cross-correlation.md` § Matching-key priority. For UE
+identity, anchor on the Amarisoft UEID / C-RNTI chain (`ue-identity-map.md`): the
+UEID is stable across a handover, the C-RNTI is not.

@@ -11,24 +11,18 @@ Use the `metrics.json` counters (summary script) and the gNB side instead.
 
 ### HO: expected but not seen
 
-1. Check if HO was supposed to happen (config has multiple cells, or intra-RU HO test):
-   ```bash
-   grep "reconfigurationWithSync {" ue.log | wc -l
-   grep -n "DCCH-NR: RRC reconfiguration" ue.log | wc -l
-   ```
-2. Count all reconfigurations vs. those with sync — if counts differ, some were
-   bearer-only.
-3. Check if RLF occurred instead of clean HO:
-   ```bash
-   grep -n "RRC reestablishment request\|crc=FAIL" ue.log | head -20
-   ```
+Greps: `../reference/handover.md` § Grep for handovers, § Grep for reestablishments.
+
+1. Check if HO was supposed to happen (config has multiple cells, or intra-RU HO test).
+2. Count all reconfigurations vs. those with sync (`../reference/handover.md`
+   § Distinguishing HO from bearer-only reconfiguration); if counts differ, some
+   were bearer-only.
+3. Check if RLF occurred instead of clean HO: reestablishment requests or a
+   `crc=FAIL` spike.
 
 ### HO: seen but UE lost connectivity (CBR loss spike)
 
-1. Find exact HO timestamp:
-   ```bash
-   grep -n "reconfigurationWithSync {" ue.log | head -5
-   ```
+1. Find the exact HO timestamp (`reconfigurationWithSync {` grep).
 2. Check reconfiguration complete was sent (expected: ~10–30 ms later on target cell):
    ```bash
    python3 ${CLAUDE_SKILL_DIR}/scripts/amari-ue/ue_log_search.py ue.log \
@@ -45,10 +39,7 @@ Use the `metrics.json` counters (summary script) and the gNB side instead.
 
 ### Reestablishment: rejected or looping
 
-1. Find reestablishment request and response:
-   ```bash
-   grep -n "reestablishment" ue.log | grep "\[RRC\]" | head -10
-   ```
+1. Find the reestablishment request and response (`[RRC] .* RRC reestablishment` grep).
 2. If followed by `RRC setup` (not `RRC reestablishment`) → gNB rejected,
    forcing full re-attach. Likely the UE's context was released on the gNB side.
 3. If no response at all → gNB did not respond; check gNB logs.

@@ -28,12 +28,6 @@ gNB ID), it falls back to a full RRC Setup:
 - In `cu_cp.rrc.force_reestablishment_fallback: true` mode, the gNB always
   falls back.
 
-## Diagnosing failures
-
-For failure markers (reject / setup-fallback / no complete) and the
-investigation checklist, see `../troubleshooting/reestablishment.md`.
-
 ## Cross-references
 
 - `handover.md` — most reestablishments in mobility tests follow a failed HO.
-- `../troubleshooting/reestablishment.md` — RLF-cause + recovery diagnosis.

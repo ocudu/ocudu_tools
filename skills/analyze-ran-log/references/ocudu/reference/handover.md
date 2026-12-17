@@ -65,11 +65,6 @@ Scheduler-only visibility (when RRC/CU layers are at warning):
 Target side: NGAP `Rx PDU amf_ue=N: HandoverRequest`, `Tx PDU ue=N ran_ue=N amf_ue=N: HandoverRequestAcknowledge`,
 `Rx PDU: DownlinkRANStatusTransfer`, then RRC `DCCH UL rrcReconfigurationComplete` and NGAP `Tx PDU: HandoverNotify`.
 
-## Diagnosing failures
-
-For failure markers and the investigation checklist (including the
-RRC/CU-at-warning → pcap path), see `../troubleshooting/handover-failure.md`.
-
 ## Cross-references
 
 - `reestablishment.md` — HO failure usually surfaces as a reestablishment.

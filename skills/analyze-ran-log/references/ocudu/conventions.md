@@ -9,37 +9,19 @@ A single run directory typically contains:
 |---|---|
 | `gnb.log` | Per-layer protocol trace (CONFIG echo + RRC/NGAP/F1AP/E1AP/MAC/PHY/SCHED/PDCP/GTPU/...) |
 | `stdout.log` | Console: banner, cell config, AMF connection, metrics table, shutdown lines |
-| `ocudu_gnb.yml` | YAML config the binary was started with (concatenated templates, later keys win) |
+| `ocudu_gnb.yml` | YAML config the binary was started with |
 | `metrics.json` | Per-period JSON metrics (a single JSON array of records) |
 | `ps_info_gnb.txt` | Process CPU/memory snapshot (rarely needed) |
 | `*.pcap` | Optional protocol captures — analyze with the `pcap` type (`references/pcap/`) |
 
 ## Subtree layout
 
-Debugging is symptom-first, so the docs split by role:
-
-- **`troubleshooting/`** — symptom → root-cause playbooks (failure markers +
-  investigation checklist). Two kinds: cross-cutting diagnostics (abnormal exit,
-  PHY / radio-link, HARQ KOs/BLER, throughput degradation, fallback scheduling)
-  and per-procedure failure dispatch (attach, no-user-plane, handover,
-  reestablishment, UE release, NGAP/AMF). Start here from a symptom; each cites
-  the expected-sequence `reference/` doc it needs.
-- **`reference/`** — lazily-loaded knowledge: format specs (`log-format.md`,
-  `config-format.md`), UCI outcome vocabulary (`uci.md`), and the expected-sequence
-  procedure references (attach, PDU session, NGAP setup, handover,
-  reestablishment, release). Procedure docs hold the **sequence + vocabulary
-  only**; their failure markers and checklists live in the paired
-  `troubleshooting/` doc.
-- top level — the entry point (`conventions.md`), the three activity slots
-  (`overview.md`, `query.md`, `investigate.md`) that the mode playbooks pull from,
-  the latency profiler (`latency-profiling.md`),
-  and how to escalate to the OCUDU source tree (`source-code.md`).
-
-The `investigate.md` § symptom → playbook dispatch table maps each symptom
-to the doc to load.
-
-When these docs don't explain a behaviour, escalate to the OCUDU source:
-`source-code.md`.
+Beyond `SKILL.md`'s layout: `troubleshooting/` also holds cross-cutting
+diagnostics with no `reference/` pair (abnormal exit, PHY / radio link, HARQ
+KOs/BLER, throughput degradation, fallback scheduling); `reference/uci.md` is the
+UCI outcome vocabulary; the top level adds `latency-profiling.md` (UE-lifecycle
+latency) and `source-code.md` (escalate to the OCUDU source when these docs don't
+explain a behaviour).
 
 ## Resolve & scope
 
@@ -66,14 +48,10 @@ mean before going further.
 - `stdout.log` is short (typically 30–300 lines; longer for multi-UE runs that
   print the metrics table many times) — safe to read in full when single-UE.
   For multi-UE traffic runs, `head -n 50` plus `tail -n 30` is enough.
-- `ocudu_gnb.yml` is short (100–200 lines) — safe to read in full. Beware it is a
-  **concatenation of multiple YAML documents** with no `---` separators; later keys
-  win (e.g. `all_level: info` then `all_level: warning`) — see
-  `reference/config-format.md` § Sections.
+- `ocudu_gnb.yml` is short (100–200 lines) — safe to read in full. Repeated keys:
+  `reference/config-format.md` § Multi-document gotcha.
 - `metrics.json` is a standard JSON array of per-period records — parse it with
   `python3 -c 'import json; json.load(open("metrics.json"))'`, never `cat` it
   into context. The summary script rolls it up already.
 - Scope by `ue=N` (CU side) or `c-rnti=0xNNNN` (DU side) — the identifier differs
   by component, so pick the one the log you're searching actually carries.
-
-For UE-lifecycle latency questions, see `latency-profiling.md`.

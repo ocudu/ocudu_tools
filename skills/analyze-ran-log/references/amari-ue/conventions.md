@@ -17,12 +17,6 @@ A single run directory typically contains:
 RRC counts are 0 or undercounted, and the `metrics.json` counters (`prach`,
 `nr_rrc_setup`, `5gs_nas_registration_accept`, ...) are the source of truth.
 
-## Subtree layout
-
-`troubleshooting/` holds per-procedure failure playbooks (registration,
-data-session, handover), each paired with its expected-sequence doc in
-`reference/`; `investigate.md` § symptom → playbook picks one.
-
 ## Resolve & scope
 
 The dispatcher runs `scripts/amari-ue/resolve.py`, which accepts a UE log file
@@ -51,5 +45,5 @@ resolved to; scope explicitly to the UE you mean before going further.
 - `stdout.log` and `amarisoft_ue.cfg` are about 100–200 lines in single-UE and
   small multi-UE runs, but load tests reach 400k-line stdout and 50k-line cfgs.
   `wc -l` them first; read in full only under ~300 lines, otherwise use the
-  summary script and greps (`config-format.md` § Quick checks).
+  summary script and greps (`reference/config-format.md` § Quick checks).
 - Scope by the 4-char hex UE ID when `ue_count > 1`.

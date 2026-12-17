@@ -46,11 +46,6 @@ f1ap.pcap   UEContextReleaseComplete
 | `unspecified` | Generic; look at surrounding events |
 | `release-due-to-pre-emption` | Resource pre-emption by higher-priority traffic |
 
-## Diagnosing failures
-
-For failure markers (abnormal / stuck releases → likely cause) and the tshark
-checklist, see `../troubleshooting/ue-context-release.md`.
-
 ## Cross-references
 
 - `protocols/ngap.md`, `protocols/f1ap.md`, `protocols/e1ap.md`

@@ -27,11 +27,6 @@ ngap.pcap   PDUSessionResourceSetupResponse
 DRB traffic appears in `rlc.pcap` (and corresponding scheduling in `mac.pcap`)
 once the user plane is up.
 
-## Diagnosing failures
-
-For failure markers (which step is missing → likely cause) and the tshark
-checklist, see `../troubleshooting/pdu-session-setup.md`.
-
 ## Cross-references
 
 - `protocols/ngap.md`

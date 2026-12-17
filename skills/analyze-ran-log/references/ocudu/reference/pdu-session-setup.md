@@ -27,11 +27,6 @@ Context Setup — see `ue-attach.md`.
 After step 13 the user-plane is up. The first DL packet from the core appears
 as `[GTPU] [I] ue=N DL teid=0x...: RX SDU. sdu_len=N qos_flow=QFI=N`.
 
-## Diagnosing failures
-
-For failure markers and the investigation checklist, see
-`../troubleshooting/no-user-plane.md`.
-
 ## Cross-references
 
 - `ue-attach.md` — bearer setup overlaps with the attach procedure.

@@ -20,22 +20,5 @@ meaning behind an observation, an identifier definition, a 3GPP clause, or a FAP
 message. A per-type doc points here for the shared semantics and keeps only its
 own log-line / tshark / UE-marker detail.
 
-## Contents
-
-- **`identifiers.md`** — the UE identity model: C-RNTI and the F1AP / E1AP / NGAP
-  / AMF IDs — definitions, assigning node, scope, and which survive HO /
-  reestablishment / release. The per-artifact field names live in each subtree;
-  the cross-artifact *joining* is handled by the correlation layer.
-- **`spec-map.md`** — procedure/message → governing 3GPP TS + clause, and how to
-  hand off to the `spec-explorer` skill for canonical text.
-- **`fapi.md`** — the SCF FAPI (MAC↔PHY) message reference.
-- **`protocols/`** — per-protocol message semantics (procedure codes, IE/identifier
-  meaning), artifact-agnostic. Currently: `f1ap.md`, `e1ap.md`, `ngap.md`.
-  (MAC-NR/RLC-NR live only in the `pcap` subtree — no cross-artifact duplication
-  to lift, so they stay there as pcap dissection.)
-- **`procedures/`** — abstract cross-layer procedure ladders with a per-artifact
-  "where seen" column: `ue-attach.md`, `pdu-session-setup.md`, `handover.md`,
-  `reestablishment.md`, `ue-release.md`, `random-access.md`, `ngap-setup.md`.
-
-Coverage is incremental: protocols and procedures move here as they are needed;
-the per-type subtrees remain authoritative for anything not yet migrated.
+MAC-NR and RLC-NR have no cross-artifact duplication to lift, so they live only
+in `pcap/reference/protocols/` as pcap dissection.

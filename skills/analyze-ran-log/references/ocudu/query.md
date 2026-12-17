@@ -41,7 +41,8 @@ print it), `0x4601`, or `17921` (decimal, as F1AP pcaps hold it). Exception:
 `0x4601` or decimal `17921`; a bare `4601` is decimal there. `--after`/`--before` take a time of day
 (`13:35:40.5`), a date, or a date and time joined by `T` or a space, compared to
 the same precision. The schedtrace scripts compare in UTC; `gnb.log` prints host
-local time, so shift log times by the host's UTC offset before passing them.
+local time (UTC in Retina containers), so on other hosts shift log times by the
+host's UTC offset before passing them.
 
 `--layer` is an **exact** tag match, not a substring — pass a tag that really
 appears in the log. There is **no `F1AP` tag**, and F1AP/E1AP PDUs are logged by
@@ -89,8 +90,8 @@ Otherwise use targeted grep with the canonical recipes in
 narrow (time window, UE id, cell) or spill to `ocudu-query-<sha>.txt`.
 
 **YAML/config questions** — look at **both** `ocudu_gnb.yml` (what the
-user/Retina supplied; search top-to-bottom because of duplicate-key, last-wins
-behaviour) **and** the `[CONFIG  ] [D] gNB input configuration` echo at the top of
+user/Retina supplied; repeated keys, last wins:
+`reference/config-format.md` § Multi-document gotcha) **and** the `[CONFIG  ] [D] gNB input configuration` echo at the top of
 `gnb.log` (the effective value after defaults and merges). Mention both if they
 differ.
 

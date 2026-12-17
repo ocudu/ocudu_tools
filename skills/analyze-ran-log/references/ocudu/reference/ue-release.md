@@ -36,11 +36,6 @@ After step 19 the AMF considers the UE released. The gNB context for `ue=N`
 no longer exists; a re-attach gets a fresh context, possibly under the same
 `ue=N` index (indexes are reused).
 
-## Diagnosing failures
-
-For failure markers (stuck release, context leak, inactivity trigger) and the
-investigation checklist, see `../troubleshooting/ue-release-issues.md`.
-
 ## Cross-references
 
 - `ue-attach.md` — release reverses the attach.

@@ -40,7 +40,6 @@ For the **expected message sequence** (13 steps, E1AP↔F1AP↔GTPU), see
 
 ## Cross-references
 
-- `../reference/pdu-session-setup.md` — the expected DRB-setup sequence.
 - `../reference/ue-attach.md` — bearer setup overlaps with the attach procedure.
 - `ue-attach-failure.md` — if the attach itself did not complete.
 - `pcap` type: `e1ap.pcap`, `f1ap.pcap` carry the full IE bodies.
