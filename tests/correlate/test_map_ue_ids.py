@@ -3,7 +3,7 @@
 # SPDX-FileCopyrightText: Copyright (C) 2021-2026 Software Radio Systems Limited
 # SPDX-License-Identifier: BSD-3-Clause-Open-MPI
 
-"""Tests of the argument check, the staging and the tshark errors of map_ue_ids.py.
+"""Tests of the argument check, the staging, the tshark errors and the F1AP id labels of map_ue_ids.py.
 
 Usage:
     python3 test_map_ue_ids.py
@@ -11,7 +11,9 @@ Usage:
 
 from __future__ import annotations
 
+import contextlib
 import importlib.util
+import io
 import os
 import shutil
 import subprocess
@@ -19,6 +21,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 TEST_DIR = Path(__file__).resolve().parent
 SCRIPT = TEST_DIR.parents[1] / "skills" / "analyze-ran-log" / "scripts" / "correlate" / "map_ue_ids.py"
@@ -84,6 +87,28 @@ class MapUeIdsTest(unittest.TestCase):
         self.assertEqual(res.returncode, 1)
         self.assertIn("error: tshark failed on", res.stderr)
         self.assertIn("isn't a capture file", res.stderr)
+
+    def test_f1ap_id_labels(self):
+        script = load_script()
+        # Frame, epoch, Info, DU UE F1AP id (old one second on a reestablishment), CU UE F1AP id, C-RNTI.
+        rows = [
+            "1\t0\tInitialULRRCMessageTransfer\t1\t\t17921",
+            "2\t0.1\tDLRRCMessageTransfer\t1\t5\t",
+            "3\t1\tInitialULRRCMessageTransfer\t2,1\t\t17922",
+        ]
+        script._stage_for_tshark = lambda path: path
+        script._run_tshark = lambda path, fields: rows
+        with tempfile.TemporaryDirectory() as d:
+            pcap = Path(d) / "f1ap.pcap"
+            pcap.write_bytes(b"")
+            out = io.StringIO()
+            with mock.patch.object(sys, "argv", ["map_ue_ids.py", str(pcap)]), contextlib.redirect_stdout(out):
+                script.main()
+        lines = out.getvalue().splitlines()
+        self.assertIn("du_f1ap=1", lines[0])
+        self.assertIn("c_rnti=0x4601", lines[0])
+        self.assertIn("cu_f1ap=5", lines[1])
+        self.assertIn("du_f1ap=2, old_du_f1ap=1", lines[2])
 
     def test_symlink_under_tmp_is_staged(self):
         # tshark may only read /tmp, so a link there to a file elsewhere is staged like the file.
