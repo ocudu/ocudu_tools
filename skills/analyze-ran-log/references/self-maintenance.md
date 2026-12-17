@@ -115,8 +115,10 @@ mode-*.md          (generic playbooks, parametric over <kind>)
   its semantics/ladder) and into `correlate/` (docs and scripts) for a step that
   needs another source, but not into a sibling per-type subtree.
 - `correlate/` may link into both `common/` and the per-type subtrees it joins.
-- A `mode-*.md` playbook may link **down** to anything, but always *parametrically*
-  — `references/<kind>/investigate.md`, not a hard-coded type. Nothing links **up**
+- A `mode-*.md` playbook may link **down** to anything. Per-type docs it names
+  *parametrically* (`references/<kind>/investigate.md`, not a hard-coded type);
+  the single fixed targets `references/correlate/` and
+  `references/ocudu/source-code.md` it may name directly. Nothing links **up**
   to a `mode-*.md`: a type subtree must never reference a playbook, because the
   playbook is what loaded it.
 

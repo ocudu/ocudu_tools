@@ -36,9 +36,9 @@ Keep a short list of live hypotheses, each with the check that would
 discriminate it, and drop one as soon as a check refutes it. When checks stop
 discriminating, or the symptom points across an interface, widen:
 
-- a sibling `amarisoft-ue-*/` shows MIB/SIB decode, PRACH transmission and the
-  UE RRC/NAS state machine (`amari-ue` type);
-- sibling pcaps carry the full F1AP/E1AP/NGAP bodies (`pcap` type);
+- a sibling artifact of another kind shows the other side of the interface (a UE
+  log: MIB/SIB decode, PRACH TX, the UE RRC/NAS state; a pcap: the full
+  F1AP/E1AP/NGAP bodies): load its `references/<kind>/` subtree;
 - with ≥2 components, `references/correlate/investigate.md` traces a procedure
   across sources, which is what attributes a failure to the right side;
 - `spec-explorer` gives the expected 3GPP behaviour, and the OCUDU source
