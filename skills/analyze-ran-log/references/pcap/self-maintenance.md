@@ -6,7 +6,7 @@ analysis — where a new `pcap` learning goes.
 Match the surrounding format; no dates/timestamps.
 
 - new/changed tshark filter or field → `reference/protocols/<proto>.md` § Key
-  tshark filters (or `query.md` § execute if cross-cutting). A changed
+  tshark filters (or, if cross-cutting, `query.md` § execute). A changed
   procedure **code/name** is artifact-agnostic → `../common/protocols/<proto>.md`
   § Procedures and codes; also mirror it in `PROC_CODE_NAMES` of
   `scripts/_lib/parsers/ran/procedures.py` (the `parsers.ran` package of this

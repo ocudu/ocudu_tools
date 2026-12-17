@@ -12,7 +12,7 @@ ordinary analysis it is not needed.
   shared `references/*.md` (the `mode-*.md` playbooks, `ci-retrieval.md`, this
   file), and their unit tests in the repo's `tests/`.
 - `scripts/_lib/parsers` links to the repo's `tools/parsers/parsers`: a parser
-  fix goes there, following `tools/parsers/README.md`.
+  fix goes there, following the README in the repo's `tools/parsers/`.
 - Everything else in the repo and the user's project stays as it is.
 - Leave edits as working-tree diffs for the user to review: no `git add`,
   `commit` or `push`.
@@ -85,7 +85,7 @@ If item 0 or 1 fails, or item 3 or 4 applies, do not edit the skill.
 What `common/` holds versus the type subtrees: `common/README.md`.
 
 The subtrees form layers; a doc may link **down** (to a more general layer) but
-**never up**:
+not up, except per-type → `correlate/` for a step that needs another source:
 
 ```
 common/            (base: artifact-agnostic semantics, spec, FAPI, identifiers)
@@ -104,9 +104,9 @@ mode-*.md          (generic playbooks, parametric over <kind>)
   *name* an artifact kind descriptively (e.g. a "where seen" column: "pcap `f1ap`
   (11)", "gNB log (SCHED)") — that is not a folder link. Keep it self-contained;
   link only to sibling `common/` docs.
-- A per-type doc **may** link into `common/` (the reverse direction — this is how
-  an observation cites its semantics/ladder), but not into a sibling per-type
-  subtree.
+- A per-type doc **may** link into `common/` (this is how an observation cites
+  its semantics/ladder) and into `correlate/` (docs and scripts) for a step that
+  needs another source, but not into a sibling per-type subtree.
 - `correlate/` may link into both `common/` and the per-type subtrees it joins.
 - A `mode-*.md` playbook may link **down** to anything, but always *parametrically*
   — `references/<kind>/investigate.md`, not a hard-coded type. Nothing links **up**

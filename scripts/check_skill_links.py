@@ -115,11 +115,11 @@ def check_dead_names(path: Path, text: str) -> None:
                 errors.append(f"{rel(path)}:{line_no}: reference to removed name '{name}'")
 
 
-SCRIPT_PATH = re.compile(r"scripts/(ocudu|amari-ue|pcap|viavi|correlate)/")
+SCRIPT_PATH = re.compile(r"scripts/(ocudu|amari-ue|pcap|viavi)/")
 
 
 def check_script_layering(md: Path, text: str) -> None:
-    """A per-type doc must not reach into another type's scripts/ either."""
+    """A per-type doc must not reach into a sibling type's scripts/ either."""
     root = SKILLS / "analyze-ran-log" / "references"
     try:
         parts = md.relative_to(root).parts
@@ -155,9 +155,6 @@ def check_layering(md: Path, text: str) -> None:
         return
     subtree = parts[0]
     types = {"ocudu", "amari-ue", "pcap", "viavi"}
-    # correlate sits *above* the per-type subtrees, so a per-type doc linking into
-    # it is an upward reference, not a sibling one.
-    upward = {"correlate"}
 
     prose = strip_fences(text)
     link_targets = [m.group(1).split("#", 1)[0] for m in MD_LINK.finditer(strip_code(text))]
@@ -172,11 +169,6 @@ def check_layering(md: Path, text: str) -> None:
                 if f"../{sibling}/" in norm or f"../../{sibling}/" in norm:
                     errors.append(
                         f"{rel(md)}: per-type doc must not link sibling type -> {target}"
-                    )
-            for up in upward:
-                if f"../{up}/" in norm or f"../../{up}/" in norm:
-                    errors.append(
-                        f"{rel(md)}: per-type doc must not link up to {up}/ -> {target}"
                     )
         if re.search(r"mode-(overview|query|investigate)\.md", norm):
             errors.append(f"{rel(md)}: must not link up to a mode playbook -> {target}")

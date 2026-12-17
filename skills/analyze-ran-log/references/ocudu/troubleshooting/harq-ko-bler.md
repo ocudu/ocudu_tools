@@ -32,7 +32,7 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/ocudu_metrics.py gnb.log --layer sched
 ```
 
 With schedtrace, the blocks never ACKed or CRC OK, and slot-level outcomes
-(`../query.md` § execute and the schedtrace sections):
+(`../query.md` § execute, schedtrace part):
 
 ```bash
 python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/schedtrace_harq.py <trace or run dir> --failed [--rnti 0x4601]

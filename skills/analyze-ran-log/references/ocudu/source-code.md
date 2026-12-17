@@ -38,7 +38,7 @@ An in-project checkout with a clean tree can be switched without asking.
 
 Start at the subsystem directory's `README.md`, which indexes the `.md` docs
 beside it. Some subsystems document their log output in-tree (e.g.
-`lib/scheduler/log_reference.md`: `SCHED` lines by level, field meanings): at the
+the scheduler's `log_reference` doc in `lib/scheduler/`: `SCHED` lines by level, field meanings): at the
 run's build it beats any string quoted here. Without docs, read the headers and
 source, or the `spec-explorer` skill for 3GPP behaviour (`../common/spec-map.md`).
 To find where a log line comes from, grep the source for its fixed words.

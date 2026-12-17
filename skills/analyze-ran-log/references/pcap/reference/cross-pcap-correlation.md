@@ -7,7 +7,7 @@ How to align events across the sibling pcaps of a run.
 `frame.time_epoch` (UTC, µs) is directly comparable between pcaps written by one
 process, e.g. the five pcaps of an integrated gNB. In a split run the CU-CP, CU-UP
 and DU write their own pcaps and may run on different hosts: see
-`../../correlate/cross-correlation.md` § Clocks before comparing them.
+`../../correlate/cross-correlation.md` § Clocks.
 
 A pcap may start later or end earlier than its siblings (e.g. NGAP begins when the
 AMF link comes up). When ranges don't overlap, `correlate_run.py` warns.
