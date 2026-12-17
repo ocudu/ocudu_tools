@@ -141,6 +141,23 @@ def rows(records: Iterable[Any], layers: Iterable[str] | None = None) -> Iterato
                     yield index, row
 
 
+def rrc_reestablishments(records: Iterable[Any]) -> int | None:
+    """The RRC reestablishments the CU-CP of metrics records attempted, over all its DUs, or None without CU-CP RRC
+    metrics.
+    """
+    best = None
+    for obj in records:
+        cu_cp = obj.get("cu-cp") if isinstance(obj, dict) else None
+        dus = cu_cp.get("rrcs", {}).get("du") if isinstance(cu_cp, dict) else None
+        if not isinstance(dus, list):
+            continue
+        # The counters count since the CU-CP started, not per period.
+        total = sum((du.get("rrc_connection_reestablishment") or {}).get("attempted_rrc_connection_reestablishments")
+                    or 0 for du in dus if isinstance(du, dict))
+        best = total if best is None else max(best, total)
+    return best
+
+
 def _context_first(layer: str, fields: dict[str, Any]) -> dict[str, Any]:
     return {**{k: fields[k] for k in _CONTEXT[layer] if k in fields}, **fields}
 

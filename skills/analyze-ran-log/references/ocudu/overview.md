@@ -34,6 +34,15 @@ script prints one summary per run, headed by its test name; for the per-UE
 scheduler totals of their traces, `schedtrace_ue_metrics.py <dir> --summary`
 does the same, with an empty block for a run without a trace.
 
+Across several CI jobs or run directories, one row per run (job, test, UE model,
+result, RRC reestablishments, and per RNTI the UL/DL ok/nok of the first
+`--periods N` metrics.json periods), fetching job URLs or IDs into the cache dir:
+
+```bash
+python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/ocudu_run_table.py <job-url|job-id|dir>... \
+  [--project <group/project>] [--periods N] [--cache-dir <cache-dir>]
+```
+
 If the script fails, collect the same with `ocudu_log_search.py` (`query.md`).
 UE-lifecycle latency (creation, reconfiguration, removal timings):
 `latency-profiling.md`.

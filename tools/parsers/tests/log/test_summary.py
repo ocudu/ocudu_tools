@@ -212,3 +212,12 @@ class SummaryTest(unittest.TestCase):
                          ["ns", "dB", "ms", "bps", None])
         self.assertEqual((metrics_json.unit("sched", "max_latency"), metrics_json.unit("sched", "avg_prach_delay")),
                          ("us", "slots"))
+
+    def test_metrics_json_rrc_reestablishments(self):
+        def cu_cp(*attempts):
+            return {"cu-cp": {"rrcs": {"du": [{"rrc_connection_reestablishment":
+                                               {"attempted_rrc_connection_reestablishments": a}} for a in attempts]}}}
+
+        self.assertIsNone(metrics_json.rrc_reestablishments([{"cells": []}, "x"]))
+        # Counted since the CU-CP started, so the highest total, not the sum over records.
+        self.assertEqual(metrics_json.rrc_reestablishments([cu_cp(0), cu_cp(1, 1), cu_cp(1, 1), {"cells": []}]), 2)

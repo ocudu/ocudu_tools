@@ -44,7 +44,13 @@ find "$C/ci-run" -maxdepth 4 -name testbed.json
 ```
 
 Use `python3 -m zipfile`, not `unzip`: `unzip` treats `[...]` in paths as globs
-and silently skips entries like `test_gnb[functional.singleue...]`.
+and silently skips entries like `test_gnb[functional.singleue...]`. The same
+trap hits a script: `glob.glob(f"{run_dir}/*/metrics.json")` reads the brackets
+of the run path as a character class and matches nothing. Wrap the path in
+`glob.escape()`, or pattern only below it (`Path(run_dir).glob(...)`).
+
+Several jobs at once: `scripts/ocudu/ocudu_run_table.py` takes job URLs or IDs
+and extracts each to `<cache-dir>/ci-<job_id>/run/`, reused on the next call.
 
 ## Continue as a local run
 

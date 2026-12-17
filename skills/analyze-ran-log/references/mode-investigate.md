@@ -11,6 +11,9 @@ A cause is **confirmed** only once a check has pinned it: a correlation that
 shows which side failed, a spec/source lookup, a reproduced signal. Everything
 else is a **hypothesis**, stated with the check that would settle it ("leading
 hypothesis: X; confirm with `<check>`"). A single suggestive signal is a lead.
+A claim resting on 3GPP behaviour is confirmed only once the clause has been
+read through the `spec-explorer` skill and is cited (spec, section, quoted
+wording); from memory it stays a hypothesis, above all in an issue, MR or report.
 The user acts on the diagnosis, so overstated confidence sends them down the
 wrong fix.
 
@@ -26,6 +29,10 @@ wrong fix.
   the same procedure stage. A signal the passing runs share is context, not the
   cause; where they diverge (how far the signal goes, whether it recovers) is
   the lead.
+- When the question is "how often" or "does it always happen", tabulate the
+  failing job together with the other jobs the issue or the CI history names,
+  one row per run (the several-jobs table of `references/ci-retrieval.md`).
+  Count the signal per test parameter before attributing it to one.
 - With several components, align clocks first per
   `references/correlate/overview.md`; a misalignment invalidates every later
   correlation.
