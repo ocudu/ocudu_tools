@@ -3,7 +3,7 @@
 # SPDX-FileCopyrightText: Copyright (C) 2021-2026 Software Radio Systems Limited
 # SPDX-License-Identifier: BSD-3-Clause-Open-MPI
 
-"""Tests of the argument check, the staging, the tshark errors and the F1AP id labels of map_ue_ids.py.
+"""Tests of the argument check, the staging, --cache-dir, the tshark errors and the F1AP id labels of map_ue_ids.py.
 
 Usage:
     python3 test_map_ue_ids.py
@@ -120,6 +120,28 @@ class MapUeIdsTest(unittest.TestCase):
             self.assertNotEqual(staged, str(link))
             self.assertEqual(Path(staged).read_bytes(), SCRIPT.read_bytes())
             os.unlink(staged)
+
+
+    def test_cache_dir_holds_staged_pcaps(self):
+        script = load_script()
+        script._run_tshark = lambda path, fields: []
+        with tempfile.TemporaryDirectory() as d:
+            # A link under /tmp to a file elsewhere is staged.
+            link = Path(d) / "f1ap.pcap"
+            link.symlink_to(SCRIPT)
+            cache = Path(d) / "cache"
+            argv = ["map_ue_ids.py", str(link), "--cache-dir", str(cache)]
+            with mock.patch.object(sys, "argv", argv), contextlib.redirect_stdout(io.StringIO()):
+                script.main()
+            self.assertEqual([p.read_bytes() for p in cache.glob("correlate-*.pcap")], [SCRIPT.read_bytes()])
+
+    def test_cache_dir_unreadable_by_tshark_stages_under_default(self):
+        utils = load_script().utils
+        err = io.StringIO()
+        with mock.patch.object(utils, "readable_by_tshark", return_value=False), contextlib.redirect_stderr(err):
+            utils.set_cache_dir("/var/cache-dir")
+        self.assertEqual((utils.CACHE_ROOT, utils.STAGE_ROOT), (Path("/var/cache-dir"), utils.DEFAULT_CACHE_ROOT))
+        self.assertIn(f"staging pcaps in {utils.DEFAULT_CACHE_ROOT}", err.getvalue())
 
 
 if __name__ == "__main__":

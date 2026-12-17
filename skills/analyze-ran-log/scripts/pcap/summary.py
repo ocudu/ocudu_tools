@@ -22,7 +22,7 @@ import sys
 from pathlib import Path
 
 # Puts the parsers package on the import path.
-import utils  # noqa: F401
+import utils
 
 import e1ap_ue_ids
 import f1ap_ue_ids
@@ -42,6 +42,7 @@ def main(argv: list[str] | None = None) -> int:
                     help="top N procedure codes per pcap (pcap_overview)")
     ap.add_argument("--ue-limit", type=int, default=20,
                     help="cap UE-ID rows per protocol (default 20; use 0 for no cap)")
+    utils.add_cache_dir_arg(ap)
     args = ap.parse_args(argv)
 
     run_dir = Path(args.run_dir)

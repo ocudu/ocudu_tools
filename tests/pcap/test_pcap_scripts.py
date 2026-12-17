@@ -3,7 +3,7 @@
 # SPDX-FileCopyrightText: Copyright (C) 2021-2026 Software Radio Systems Limited
 # SPDX-License-Identifier: BSD-3-Clause-Open-MPI
 
-"""Tests of the truncation hint of summary.py and of the errors and messages of correlate_run.py.
+"""Tests of the truncation hint of summary.py, of --cache-dir and of the errors and messages of correlate_run.py.
 
 Usage:
     python3 test_pcap_scripts.py
@@ -60,6 +60,39 @@ class TruncationHintTest(unittest.TestCase):
                 contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(summary.main([str(REEST_PCAP.parent), "--ue-limit", "1"]), 0)
         self.assertIn("(use --ue-limit 0 to show all)", out.getvalue())
+
+
+@unittest.skipUnless(shutil.which("tshark"), "tshark not installed")
+class CacheDirTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_cache_dir_holds_extractions(self):
+        cache = self.dir / "cache"
+        env = {**os.environ, "CLAUDE_CODE_TMPDIR": str(self.dir / "default")}
+        proc = subprocess.run([sys.executable, str(SCRIPTS_DIR / "f1ap_ue_ids.py"), str(PCAP), "--cache-dir", str(cache)],
+                              capture_output=True, text=True, env=env, check=True)
+        self.assertIn(f"cache: {cache}/pcap-cache-", proc.stderr)
+        self.assertTrue(list(cache.glob("pcap-cache-*.tsv")))
+        self.assertFalse((self.dir / "default").exists())
+
+    def test_cache_dir_unreadable_by_tshark_stages_under_default(self):
+        with mock.patch.dict(os.environ, {"CLAUDE_CODE_TMPDIR": str(self.dir / "default")}):
+            utils = load_script("utils")
+        cache = self.dir / "cache"
+        err = io.StringIO()
+        with mock.patch.object(utils, "readable_by_tshark", return_value=False), contextlib.redirect_stderr(err):
+            utils.set_cache_dir(cache)
+        stage_dir = utils.DEFAULT_CACHE_ROOT / "pcap-stage"
+        self.assertIn(f"staging pcaps in {stage_dir}", err.getvalue())
+        with mock.patch.dict(utils.Tshark.stage.__globals__, readable_by_tshark=lambda path: False), \
+                mock.patch.object(utils.Tshark, "_reads_in_place", return_value=False):
+            self.assertEqual(utils.TSHARK.stage(PCAP).parent, stage_dir)
+        self.assertEqual(utils.TSHARK.cache_path(PCAP, "x").parent, cache)
 
 
 class CorrelateRunTest(unittest.TestCase):

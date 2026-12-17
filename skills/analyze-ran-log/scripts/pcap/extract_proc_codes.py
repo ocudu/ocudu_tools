@@ -32,6 +32,7 @@ def main(argv: list[str] | None = None) -> int:
                     help="only count initiatingMessage frames (not Response/Failure)")
     ap.add_argument("--time-range", help="epoch range A,B  inclusive on A, exclusive on B")
     ap.add_argument("--json", action="store_true")
+    utils.add_cache_dir_arg(ap)
     args = ap.parse_args(argv)
 
     pcap = Path(args.pcap)

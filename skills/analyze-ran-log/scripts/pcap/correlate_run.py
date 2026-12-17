@@ -41,6 +41,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--protocols", default="ngap,f1ap,e1ap,mac,rlc",
                     help="comma-separated subset to include")
     ap.add_argument("--json", action="store_true")
+    utils.add_cache_dir_arg(ap)
     args = ap.parse_args(argv)
 
     run_dir = Path(args.run_dir)

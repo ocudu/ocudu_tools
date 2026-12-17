@@ -53,6 +53,8 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+import utils
+
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR.parent / "_lib"))
 
@@ -188,6 +190,7 @@ def main(argv=None) -> int:
     ap.add_argument("--log")
     ap.add_argument("--f1ap")
     ap.add_argument("--csv", action="store_true")
+    utils.add_cache_dir_arg(ap)
     args = ap.parse_args(argv)
 
     try:
@@ -211,7 +214,7 @@ def main(argv=None) -> int:
         print(f"note: no F1AP pcap in {run_dir}; the UEs are the ones of the log only.", file=sys.stderr)
 
     cores = [p for p in (pcaps.get("ngap"), pcaps.get("e1ap")) if p is not None]
-    ues, traces = run.run_traces(Tshark(), f1ap, [log], cores)
+    ues, traces = run.run_traces(Tshark(utils.CACHE_ROOT, stage_dir=utils.STAGE_ROOT), f1ap, [log], cores)
     # A log UE without DU UE index and F1AP context is a random access of no UE, e.g. a failed RA.
     ra_only = {ue.key for ue in ues if "du_ue" not in ue.ids and "du_f1ap" not in ue.ids}
 

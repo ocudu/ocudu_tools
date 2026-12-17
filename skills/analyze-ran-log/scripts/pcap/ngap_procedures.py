@@ -31,6 +31,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--failures-only", action="store_true",
                     help="only show unsuccessful outcomes; successful ones may also carry a cause")
     ap.add_argument("--json", action="store_true", help="emit JSON")
+    utils.add_cache_dir_arg(ap)
     args = ap.parse_args(argv)
 
     pcap = Path(args.pcap)

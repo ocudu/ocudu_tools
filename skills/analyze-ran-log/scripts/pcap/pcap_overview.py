@@ -68,6 +68,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("path", help=".pcap file or a run directory")
     ap.add_argument("--top", type=int, default=5, help="top N procedure codes per pcap")
     ap.add_argument("--json", action="store_true", help="emit JSON")
+    utils.add_cache_dir_arg(ap)
     args = ap.parse_args(argv)
 
     p = Path(args.path)

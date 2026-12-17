@@ -25,9 +25,17 @@ SCRIPT = TEST_DIR.parents[1] / "skills" / "analyze-ran-log" / "scripts" / "corre
 
 
 def load_script():
-    spec = importlib.util.spec_from_file_location("ue_table", SCRIPT)
-    script = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(script)
+    # The sibling modules, e.g. utils, share names with those of other script dirs, so they leave sys.modules.
+    path, modules = list(sys.path), set(sys.modules)
+    sys.path.insert(0, str(SCRIPT.parent))
+    try:
+        spec = importlib.util.spec_from_file_location("ue_table", SCRIPT)
+        script = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(script)
+    finally:
+        sys.path[:] = path
+        for m in set(sys.modules) - modules:
+            del sys.modules[m]
     return script
 
 

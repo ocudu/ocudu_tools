@@ -41,7 +41,7 @@ def _stage_for_tshark(pcap_file):
     src = os.path.realpath(pcap_file)
     if src.startswith("/tmp/"):
         return src
-    dst = utils.cache_path(src, "stage", suffix="pcap")
+    dst = utils.stage_path(src)
     if not dst.exists():
         try:
             os.link(src, dst)
@@ -184,6 +184,7 @@ def main():
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     ap.add_argument('pcap_file', help='an F1AP, NGAP or E1AP pcap')
+    utils.add_cache_dir_arg(ap)
     args = ap.parse_args()
     if not os.path.isfile(args.pcap_file):
         hint = _dir_hint(args.pcap_file) if os.path.isdir(args.pcap_file) else ''

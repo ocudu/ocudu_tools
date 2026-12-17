@@ -104,8 +104,8 @@ The helper scripts in `scripts/` handle this transparently:
 `Tshark.stage()` of `parsers.pcap` hard-links (or copies on a different filesystem)
 the source pcap into `pcap-stage/<sha>-<basename>.pcap` of the scripts' cache
 dir and points tshark at that path. Staged files live under `/tmp` and so
-satisfy the AppArmor confinement; the directory is reused for the lifetime of
-the Claude session.
+satisfy the AppArmor confinement: a `--cache-dir` outside `/tmp` keeps the
+extractions but stages under the default cache dir, said on stderr.
 
 If running tshark by hand against a confined path, do the same — stage into
 any directory under `/tmp` (`<cache-dir>` when it is under `/tmp`):

@@ -8,7 +8,7 @@ sources. Per-artifact parsing detail belongs in the per-type subtrees
 (`../pcap/`, `../ocudu/`, `../amari-ue/`), not here.
 
 Provides:
-- the per-session shared cache root (prefix files written here with `correlate-`)
+- the session cache root (prefix files written here with `correlate-`), set by --cache-dir
 - UTC-aware timestamp parsing for the three log clocks (gnb.log ISO,
   ue.log / mme.log HH:MM:SS.mmm + `# Started on` date anchor, pcap epoch)
 - SFN.slot parsing and the regexes that join PHY radio events across sources
@@ -25,30 +25,71 @@ Clock model (see references/cross-correlation.md):
 
 from __future__ import annotations
 
+import argparse
 import datetime as _dt
 import hashlib
 import os
 import re
+import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "_lib"))
+
+from parsers.pcap.tshark import readable_by_tshark  # noqa: E402
+
 # --------------------------------------------------------------------------
-# Per-session shared cache root (shared across the analyze-ran-log type
-# scripts). Write cross-correlation spills here with a `correlate-` prefix. The
-# OS reaps /tmp on reboot — no manual cleanup.
+# Session cache root (shared across the analyze-ran-log type scripts). Write
+# cross-correlation spills here with a `correlate-` prefix. The OS reaps /tmp
+# on reboot — no manual cleanup.
 # --------------------------------------------------------------------------
 
-CACHE_ROOT = (
+DEFAULT_CACHE_ROOT = (
     Path(os.environ.get("CLAUDE_CODE_TMPDIR", "/tmp"))
     / f"claude-skills-{os.environ.get('CLAUDE_CODE_SESSION_ID', 'default')}"
 )
+CACHE_ROOT = DEFAULT_CACHE_ROOT
+# Directory of pcaps staged for tshark, which reads only where AppArmor lets it.
+STAGE_ROOT = DEFAULT_CACHE_ROOT
+
+
+def _digest(input_path, tag: str) -> str:
+    canonical = str(Path(input_path).resolve())
+    return hashlib.sha256(f"{canonical}\0{tag}".encode()).hexdigest()[:16]
 
 
 def cache_path(input_path, tag: str, suffix: str = "txt") -> Path:
     """Deterministic cache path: correlate-<sha>.<suffix> under CACHE_ROOT."""
-    canonical = str(Path(input_path).resolve())
-    digest = hashlib.sha256(f"{canonical}\0{tag}".encode()).hexdigest()[:16]
     CACHE_ROOT.mkdir(parents=True, exist_ok=True)
-    return CACHE_ROOT / f"correlate-{digest}.{suffix}"
+    return CACHE_ROOT / f"correlate-{_digest(input_path, tag)}.{suffix}"
+
+
+def stage_path(pcap) -> Path:
+    """Path of the copy of pcap staged for tshark, under STAGE_ROOT."""
+    STAGE_ROOT.mkdir(parents=True, exist_ok=True)
+    return STAGE_ROOT / f"correlate-{_digest(pcap, 'stage')}.pcap"
+
+
+def set_cache_dir(path) -> None:
+    """Writes caches to path, and staged pcaps too when tshark can read it."""
+    global CACHE_ROOT, STAGE_ROOT
+    CACHE_ROOT = Path(path).expanduser()
+    if readable_by_tshark(CACHE_ROOT):
+        STAGE_ROOT = CACHE_ROOT
+    else:
+        STAGE_ROOT = DEFAULT_CACHE_ROOT
+        print(f"cache: {CACHE_ROOT} is unreadable by tshark; staging pcaps in {STAGE_ROOT}", file=sys.stderr)
+
+
+class _CacheDirAction(argparse.Action):
+    def __call__(self, parser, namespace, values, option_string=None):
+        set_cache_dir(values)
+        setattr(namespace, self.dest, values)
+
+
+def add_cache_dir_arg(ap: argparse.ArgumentParser) -> None:
+    """Adds --cache-dir, applied as soon as it is parsed."""
+    ap.add_argument("--cache-dir", action=_CacheDirAction, metavar="DIR",
+                    help=f"session cache directory (default {DEFAULT_CACHE_ROOT})")
 
 
 # --------------------------------------------------------------------------

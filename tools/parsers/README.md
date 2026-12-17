@@ -166,8 +166,9 @@ print(overview.summarise(tshark, pcaps["ngap"]))
 events = timeline.run_events(tshark, "run_dir", ["ngap", "f1ap"], ue="0")
 ```
 
-`tshark` reads pcaps through a link or copy in the work directory, since the AppArmor profile of `tshark` on Ubuntu only
-lets it read under `/tmp`, and dissects the MAC and RLC PDUs of `mac.pcap` and `rlc.pcap` through the `mac_nr_udp` and
+`tshark` reads pcaps through a link or copy in the work directory, or in `stage_dir` when given (`readable_by_tshark()`
+tells whether a directory qualifies), since the AppArmor profile of `tshark` on Ubuntu only lets it read under `/tmp`,
+and dissects the MAC and RLC PDUs of `mac.pcap` and `rlc.pcap` through the `mac_nr_udp` and
 `rlc_nr_udp` heuristics. The UE id of RLC PDUs, events and overviews is `ue_index`, the DU UE index of the DU logs,
 `rlc-nr.ueid` - 1, since OCUDU writes the index + 1 (`frames.rlc_ue_index()`). A pcap whose last record is cut short,
 e.g. by a crash, gives its complete records, with a warning. Field extractions are cached in the work directory by pcap

@@ -109,12 +109,11 @@ A Retina `test_gnb[...]` directory typically contains:
   harness names, so one investigation's files stay together; with none named,
   `${CLAUDE_CODE_TMPDIR:-/tmp}/claude-skills-${CLAUDE_CODE_SESSION_ID}/`. Give
   each file a type prefix (`pcap-`, `ocudu-`, `amari-`, `viavi-`,
-  `correlate-`). The `pcap` and `correlate` scripts cannot see the scratchpad:
-  they keep their own extractions under the fallback path, and the `pcap` ones
-  print each as `cache: <path>` on stderr. The other scripts print to stdout
-  only, so spill their output to `<cache-dir>` yourself when it is large.
-  Post-filter an existing output instead of re-running the script on the same
-  input.
+  `correlate-`). Pass `--cache-dir <cache-dir>` to the scripts that read pcaps;
+  the `pcap` ones print each extraction as `cache: <path>` on stderr. The other
+  scripts print to stdout only, so spill their output to `<cache-dir>` yourself
+  when it is large. Post-filter an existing output instead of re-running the
+  script on the same input.
 - Commands under `references/` start with the skill-directory variable, which
   the shell does not define: replace it with the directory of the resolve
   command above.

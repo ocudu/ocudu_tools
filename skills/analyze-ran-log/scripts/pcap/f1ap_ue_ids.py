@@ -39,8 +39,9 @@ def main(argv: list[str] | None = None, limit_flag: str = "--limit") -> int:
     ap.add_argument("--limit", type=int, default=0,
                     help="cap text output rows (default 0 = no cap; set a positive N to cap)")
     ap.add_argument("--no-cache", action="store_true",
-                    help="bypass /tmp tshark-extraction cache and re-run tshark")
+                    help="bypass the tshark-extraction cache and re-run tshark")
     ap.add_argument("--json", action="store_true")
+    utils.add_cache_dir_arg(ap)
     args = ap.parse_args(argv)
 
     rnti = parse_any(args.rnti) if args.rnti else None

@@ -51,7 +51,7 @@ def stage_for_tshark(pcap: Path) -> Path:
     pcap = pcap.resolve()
     if str(pcap).startswith("/tmp/"):
         return pcap
-    dst = utils.cache_path(pcap, "stage", suffix="pcap")
+    dst = utils.stage_path(pcap)
     if not dst.exists():
         try:
             dst.hardlink_to(pcap)
@@ -156,6 +156,7 @@ def main(argv=None) -> int:
     ap.add_argument("--ue", help="explicit ue.log path")
     ap.add_argument("--cu", help="explicit gNB, CU or CU-CP log for the log <-> pcap check")
     ap.add_argument("--pcap", help="an NGAP pcap (defaults to the one beside the gNB, CU or CU-CP log)")
+    utils.add_cache_dir_arg(ap)
     args = ap.parse_args(argv)
 
     path = args.path

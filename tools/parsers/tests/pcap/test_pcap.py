@@ -101,6 +101,15 @@ class TsharkHelpersTest(unittest.TestCase):
             self.assertNotEqual(other, work)
             self.assertEqual((other.stat().st_uid, other.stat().st_mode & 0o777), (os.getuid(), 0o700))
 
+    def test_stage_dir_holds_staged_pcaps(self):
+        with tempfile.TemporaryDirectory() as src_dir, tempfile.TemporaryDirectory() as work, \
+                tempfile.TemporaryDirectory() as stage_dir, mock.patch.object(tshark, "_READABLE_PREFIXES", ()), \
+                mock.patch.object(tshark, "_executable"), mock.patch.object(Tshark, "_reads_in_place", return_value=False):
+            pcap = Path(src_dir) / "f1ap.pcap"
+            pcap.write_bytes(b"run A")
+            self.assertEqual(Tshark(work, stage_dir=stage_dir).stage(pcap).parent, Path(stage_dir))
+            self.assertFalse((Path(work) / "pcap-stage").exists())
+
     def test_stage_follows_a_replaced_pcap(self):
         # No directory read in place, so that the pcap is staged wherever the tree is, as when tshark cannot read it.
         with tempfile.TemporaryDirectory() as src_dir, tempfile.TemporaryDirectory() as work, \

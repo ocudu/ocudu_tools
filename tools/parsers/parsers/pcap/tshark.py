@@ -39,6 +39,11 @@ class TsharkError(RuntimeError):
     """tshark is missing or failed."""
 
 
+def readable_by_tshark(path: str | os.PathLike[str]) -> bool:
+    """Whether path lies where the AppArmor profile of tshark on Ubuntu lets it read."""
+    return str(Path(path).resolve()).startswith(_READABLE_PREFIXES)
+
+
 def default_work_dir() -> Path:
     """Directory of staged pcaps and cached extractions when none is given, private to the user."""
     return Path(tempfile.gettempdir()) / f"ocudu-parsers-{os.getuid()}"
@@ -84,7 +89,7 @@ class Tshark:
     """Runs tshark, staging pcaps and caching field extractions in a work directory.
 
     on_cache, if given, is called with the cache file and whether it was a hit, for each cached extraction. Without
-    cache, extractions always run tshark.
+    cache, extractions always run tshark. stage_dir holds the staged pcaps, by default pcap-stage in the work directory.
     """
 
     def __init__(
@@ -92,9 +97,12 @@ class Tshark:
         work_dir: str | os.PathLike[str] | None = None,
         on_cache: Callable[[Path, bool], None] | None = None,
         cache: bool = True,
+        stage_dir: str | os.PathLike[str] | None = None,
     ):
         self._given_work_dir = Path(work_dir) if work_dir is not None else None
         self._work_dir: Path | None = None
+        # Directory of staged pcaps when given, else None for pcap-stage in the work directory.
+        self._given_stage_dir = Path(stage_dir) if stage_dir is not None else None
         self.on_cache = on_cache
         self.cache = cache
         # Whether tshark reads each pcap in place, by resolved path.
@@ -146,13 +154,16 @@ class Tshark:
         src = Path(pcap).resolve()
         # Without tshark, staging would copy the pcap, maybe of gigabytes, for nothing.
         _executable()
-        if str(src).startswith(_READABLE_PREFIXES) or self._reads_in_place(src):
+        if readable_by_tshark(src) or self._reads_in_place(src):
             return src
         st = src.stat()
         source = hashlib.sha256(str(src).encode()).hexdigest()[:16]
         version = hashlib.sha256(f"{st.st_size}\0{st.st_mtime_ns}".encode()).hexdigest()[:8]
-        stage_dir = self.work_dir / "pcap-stage"
-        stage_dir.mkdir(parents=True, exist_ok=True)
+        if self._given_stage_dir is not None:
+            stage_dir = _private_dir(self._given_stage_dir, tighten=False)
+        else:
+            stage_dir = self.work_dir / "pcap-stage"
+            stage_dir.mkdir(parents=True, exist_ok=True)
         staged = stage_dir / f"{source}-{version}-{src.name}"
         if staged.exists():
             return staged
