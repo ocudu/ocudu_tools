@@ -78,7 +78,7 @@ A clean run ends with `C: DISCONNECT 0x00 OK`, possibly followed by
 | `MTE 0 NR PDU SESSION MODIFICATION IND:UE Id:N` | PDU session modified |
 | `MTE 0 NR PLMN LOSS IND` / `PLMN RECOVERY IND` | Lost / recovered PLMN |
 | `ORAN_RU <RU>: ORAN: CU PLANE ACTIVE` or `ORAN_RU ORAN: CU PLANE ACTIVE (Ru <n> on server)` | O-RAN C-plane up for that RU (bring-up gate) |
-| `LN RLC maximum retransmissions reached` | RLC hit max retx (radio-link trouble) |
+| `L2 RLC maximum retransmissions reached (UE Id: N, UL SRB Id: S)` | RLC hit max retx (radio-link trouble) |
 | `NRLNULCTRL Warning …` / `NRLNDLSRP Warning …` | UL power-control / DL SRP warnings |
 | `MTE 0 NAS ACTIVE RAT IND:UE Id:N` | NAS reports the UE's active RAT (once per attach) |
 | `MTE 0 ACTIVATE IND: RETURN CODE:N` / `MTE 0 MTS SCENARIO COMPLETE IND: RETURN CODE:N` | Scenario activated / finished; `RETURN CODE:0` = success |

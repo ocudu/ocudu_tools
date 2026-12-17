@@ -1,7 +1,8 @@
 # Troubleshooting: radio-link failure and reestablishment (VIAVI)
 
 A connected UE lost its link. The artifact-agnostic ladder is
-`../../common/procedures/reestablishment.md`.
+`../../common/procedures/reestablishment.md`; the expected sequence is
+`../reference/radio-link.md`.
 
 ## Failure markers
 
@@ -11,7 +12,7 @@ A connected UE lost its link. The artifact-agnostic ladder is
 | `RRC RRC Connection Re-establishment Started: UE Id: N` | UE attempts reestablishment |
 | `RRC UE Id:N: RRC Re-establishment Dropped (…)` | Not attempted: disabled by `RRC_DISABLE_CONNECTION_REESTABLISHMENT` or UE not registered |
 | `RRC UE Id:N: User Triggered RRC Re-establishment Error (…)` | Refused before AS security / DRB setup |
-| `LN RLC maximum retransmissions reached` | RLC gave up (a common RLF trigger) |
+| `L2 RLC maximum retransmissions reached (UE Id: N, …)` | RLC gave up (a common RLF trigger) |
 
 ## Investigation checklist
 
