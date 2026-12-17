@@ -193,6 +193,21 @@ class SchedtraceTest(unittest.TestCase):
             with self.assertRaises(ValueError, msg=text):
                 self.schema_of(text)
 
+class FindTracesTest(unittest.TestCase):
+    def test_file_or_directory(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            with self.assertRaises(FileNotFoundError):
+                schedtrace.find_traces(root)
+            traces = [root / "b" / "schedtrace_cell0.bin", root / "a" / "schedtrace_cell1.bin"]
+            for t in traces:
+                t.parent.mkdir()
+                t.write_bytes(b"")
+            (root / "a" / "gnb.log").write_text("")
+            self.assertEqual(schedtrace.find_traces(root), sorted(traces))
+            self.assertEqual(schedtrace.find_traces(root / "a" / "gnb.log"), [root / "a" / "gnb.log"])
+
+
 class FormatVersionTest(unittest.TestCase):
     def setUp(self):
         self.data = (DATA / "schedtrace_cell0.bin").read_bytes()

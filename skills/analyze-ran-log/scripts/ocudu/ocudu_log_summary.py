@@ -18,6 +18,7 @@ Usage:
   - Run directory containing gnb.log (e.g. 2026-05-18_18-18-27/)
   - Component directory ocudu-gnb-N-M/ (finds latest timestamp subdirectory)
   - Retina test directory test_gnb[...] (finds latest ocudu-gnb-N-M/ subdir)
+  - Directory of several Retina tests, e.g. of a CI job: one summary per test, headed by its name
 """
 
 from __future__ import annotations
@@ -32,7 +33,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR.parent / "_lib"))
 
 from parsers.log import config, console, metrics_json, summary  # noqa: E402
-from parsers.log.run import CONFIG_GLOB, primary_log_in, resolve_run_dir  # noqa: E402
+from parsers.log.run import CONFIG_GLOB, primary_log_in, resolve_run_dir, test_dirs  # noqa: E402
 
 # Log level options in display order.
 LEVEL_OPTIONS = ("all", "lib", "rrc", "ngap", "f1ap", "e1ap", "cu", "pdcp", "mac", "du", "phy", "sec", "xnap", "rlc",
@@ -470,13 +471,30 @@ def summarize(path_str: str) -> None:
         print("  None")
 
 
-if __name__ == "__main__":
+def main() -> int:
     ap = argparse.ArgumentParser(description="Summary of an OCUDU run: build, configuration, UE lifecycle, scheduler "
                                              "metrics and anomalies.")
-    ap.add_argument("path", help="gnb.log, du.log or cu*.log, or a run, component or test directory")
+    ap.add_argument("path", help="gnb.log, du.log or cu*.log, or a run, component or test directory, or a directory "
+                                 "of several tests")
     args = ap.parse_args()
-    try:
-        summarize(args.path)
-    except FileNotFoundError as e:
-        print(f"Error: {e}", file=sys.stderr)
-        sys.exit(1)
+    tests = test_dirs(args.path)
+    if not tests:
+        try:
+            summarize(args.path)
+        except FileNotFoundError as e:
+            print(f"Error: {e}", file=sys.stderr)
+            return 1
+        return 0
+    for i, test in enumerate(tests):
+        if i:
+            print("\n")
+        print(f"##### {test.name}")
+        try:
+            summarize(str(test))
+        except FileNotFoundError as e:
+            print(f"Error: {e}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

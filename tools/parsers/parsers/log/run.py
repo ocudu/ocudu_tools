@@ -19,6 +19,8 @@ from . import preamble
 LOG_NAMES = ("gnb.log", "du.log", "cu.log", "cu_cp.log", "cu_up.log")
 # Pattern of the names of their configuration files, e.g. ocudu_gnb.yml.
 CONFIG_GLOB = "ocudu_*.yml"
+# Name of a Retina test directory, e.g. test_gnb[singleue.tdd_siso.baseline_gnb].
+TEST_DIR_RE = re.compile(r"test_\w+\[.+\]")
 # Bytes read from the end of a log to find its last timestamp, first and at most, since the last entry may have a
 # long body, e.g. an ASN.1 dump.
 _TAIL_BYTES = 64 << 10
@@ -104,6 +106,27 @@ def resolve_run_dir(path: str | os.PathLike[str]) -> Path:
         if candidates:
             return candidates[-1].parent
     raise FileNotFoundError(f"No OCUDU app log ({', '.join(LOG_NAMES)}) found under {p}")
+
+
+def test_name(path: str | os.PathLike[str]) -> str | None:
+    """The name of the innermost Retina test directory that holds a path, or the path itself, or None."""
+    return next((part for part in reversed(Path(path).parts) if TEST_DIR_RE.fullmatch(part)), None)
+
+
+def test_dirs(path: str | os.PathLike[str]) -> list[Path]:
+    """The Retina test directories under a directory outside of one, by path, e.g. the tests of a CI job; [] for a
+    file or a path inside a test directory.
+    """
+    p = Path(path)
+    if not p.is_dir() or test_name(p.resolve()):
+        return []
+    found = []
+    for root, dirs, _ in os.walk(p):
+        tests = [d for d in dirs if TEST_DIR_RE.fullmatch(d)]
+        found.extend(Path(root) / d for d in tests)
+        # Test directories do not nest.
+        dirs[:] = [d for d in dirs if d not in tests]
+    return sorted(found)
 
 
 def find_log(path: str | os.PathLike[str]) -> Path:

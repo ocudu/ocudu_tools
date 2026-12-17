@@ -208,6 +208,7 @@ for ev in schedtrace.read("schedtrace_cell0.bin"):
 ```
 
 `decision` is `None` in a slot without one, as is an element of `inputs` of union type `NONE`.
+`schedtrace.find_traces()` gives the traces of a path: a file itself, else the `schedtrace_cell*.bin` under a directory.
 
 OCUDU writes one `schedtrace_cell<N>.bin` per cell when the `trace.schedtrace` option is enabled: an 8-byte header
 (magic `SCHT`, then the major and minor version of the file format as little-endian `uint16`) and a series of
@@ -363,6 +364,7 @@ scheduler writes the grants of a slot decision on continuation lines, which a fi
 from parsers.log import procedures, run, search, summary
 
 log = run.find_log("e2e/log/tests/.../ocudu-gnb-1")      # the log of the latest run under a directory
+tests = run.test_dirs("e2e")                             # the Retina test_*[...] directories of a CI job
 with open(log, errors="replace") as f:
     for entry in search.search(f, search.Filter(layer="RRC", rnti="4601", after="18:18:30")):
         print(entry)
@@ -380,7 +382,9 @@ configuration echo is left out unless asked for. Lines may end in LF or CRLF. Ti
 with "T" or a space, or times of day, compared to the same precision; `search.iso_bound()` gives a bound the "T" form.
 An RNTI filter matches `rnti=`, `c-rnti=`, `tc-rnti=` and `crnti=` tokens, not `ra-rnti=` or `temp_crnti=`. Procedures
 are the `proc="..."` traces of the DU (`PROCEDURES`): stages that a build does not log are skipped.
-`console.summarize()` reads the console output of an application, `metrics_json.rollup()` its `metrics.json`, and
+`console.summarize()` reads the console output of an application, `metrics_json.rollup()` its `metrics.json`, of
+which `metrics_json.rows()` gives the scheduler cell (`sched`) and UE (`sched_ue`) metrics as rows like those of the
+METRICS lines, under the `metrics.json` names and units (`metrics_json.unit()`), and
 `config.parse_config()` also gives the cell, AMF, duplex and pcap options; `tdd` is from the TDD pattern or `duplex`
 option, else from the band (`config.TDD_BANDS`, those of OCUDU's band_helper, which sets a default pattern for them),
 else None. The `ocudu_log_search.py`, `ocudu_log_summary.py` and `ocudu_ue_proc_latency.py` scripts of the

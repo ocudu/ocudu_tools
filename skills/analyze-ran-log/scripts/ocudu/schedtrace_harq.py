@@ -75,17 +75,6 @@ TA_FORMAT = (2, 2)
 REPORT_MARGIN_SLOTS = 100
 
 
-def traces_in(path_str: str) -> list[Path]:
-    p = Path(path_str)
-    if p.is_file():
-        return [p]
-    if p.is_dir():
-        found = sorted(p.rglob("schedtrace_cell*.bin"))
-        if found:
-            return found
-    raise FileNotFoundError(f"No schedtrace_cell*.bin at {p}")
-
-
 def time_text(t: float) -> str:
     return datetime.fromtimestamp(t, timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")
 
@@ -254,7 +243,7 @@ def main() -> int:
 
     status = 0
     try:
-        paths = traces_in(args.path)
+        paths = schedtrace.find_traces(args.path)
     except FileNotFoundError as e:
         print(f"ERROR: {e}", file=sys.stderr)
         return 1

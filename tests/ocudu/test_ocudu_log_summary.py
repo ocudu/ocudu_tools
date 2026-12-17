@@ -202,6 +202,19 @@ class OcuduLogSummaryTest(unittest.TestCase):
         self.assertIn("Scheduler UE ue=0 pci=1 rnti=0x4601 metrics: dl_mcs=27", out)
         self.assertNotIn("OFH sector#0", out)
 
+    def test_summary_per_test_of_a_job(self):
+        tests = self.log.parent / "tests"
+        for name in ("test_gnb[b_tcp]", "test_gnb[a_udp]"):
+            (tests / name / "ocudu-gnb-1" / "2026-01-01_10-00-00").mkdir(parents=True)
+            (tests / name / "ocudu-gnb-1" / "2026-01-01_10-00-00" / "gnb.log").write_text(QUIET_LOG)
+        (tests / "test_gnb[c_none]").mkdir()
+        res = subprocess.run([sys.executable, str(SCRIPT), str(self.log.parent)], capture_output=True, text=True)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        headers = [line for line in res.stdout.splitlines() if line.startswith("#####")]
+        self.assertEqual(headers, ["##### test_gnb[a_udp]", "##### test_gnb[b_tcp]", "##### test_gnb[c_none]"])
+        self.assertEqual(res.stdout.count("=== Anomalies ==="), 2)
+        self.assertIn("##### test_gnb[c_none]\nError: No OCUDU app log", res.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

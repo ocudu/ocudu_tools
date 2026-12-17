@@ -19,8 +19,11 @@ Usage:
   python3 schedtrace_ue_metrics.py <path> --rnti 0x4601 --period 0.01  # one UE, per radio frame
   python3 schedtrace_ue_metrics.py <path> --grants dl --rnti 0x4601 --after 13:35:40 --before 13:35:41
   python3 schedtrace_ue_metrics.py <path> --summary
+  python3 schedtrace_ue_metrics.py <job-dir> --summary                 # one block per test of a CI job
 
-<path>: a schedtrace_cell<N>.bin, or a directory, whose schedtrace_cell*.bin are all read.
+<path>: a schedtrace_cell<N>.bin, or a directory, whose schedtrace_cell*.bin are all read. Under a directory of several
+Retina test_*[...] runs, e.g. the tests of a CI job, each block is headed by its test, and a test without a trace gets
+an empty block.
 
 Options:
   --rnti <R>          Keep this UE, by RNTI in any form: 4601 (hex as logs print it), 0x4601, or 17921 (decimal as
@@ -55,6 +58,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR.parent / "_lib"))
 
 from parsers import schedtrace  # noqa: E402
+from parsers.log.run import test_dirs  # noqa: E402
 from parsers.log.search import iso_bound  # noqa: E402
 from parsers.ran.rnti import parse_any  # noqa: E402
 from parsers.schedtrace import grid, ue_metrics  # noqa: E402
@@ -66,17 +70,6 @@ MAX_DEFAULT_WORKERS = 8
 CHUNKS_PER_WORKER = 4
 # Kinds of slot items of --grants.
 GRANT_KINDS = {"dl": "dl_grants", "ul": "ul_grants", "harq": "harq_acks", "crc": "crcs", "csi": "csi_reports"}
-
-
-def traces_in(path_str: str) -> list[Path]:
-    p = Path(path_str)
-    if p.is_file():
-        return [p]
-    if p.is_dir():
-        found = sorted(p.rglob("schedtrace_cell*.bin"))
-        if found:
-            return found
-    raise FileNotFoundError(f"No schedtrace_cell*.bin at {p}")
 
 
 def time_text(t: float) -> str:
@@ -223,6 +216,53 @@ def error_text(path: Path, e: Exception) -> str:
     return str(e) if str(e).startswith(str(path)) else f"{path}: {e}"
 
 
+def blocks(path: Path, traces: list[Path]) -> list[tuple[str, Path | None]]:
+    """The header and trace of each block: of each trace by its path, or, under a directory of several Retina tests,
+    by its test and its path in it, with a block without a trace for each test without one.
+    """
+    tests = test_dirs(path)
+    if not tests:
+        return [(str(t), t) for t in traces]
+    out = []
+    for test in tests:
+        found = [t for t in traces if test in t.parents]
+        out.extend((f"{test.name}: {t.relative_to(test)}", t) for t in found)
+        if not found:
+            out.append((test.name, None))
+    out.extend((str(t), t) for t in traces if not any(test in t.parents for test in tests))
+    return out
+
+
+def print_trace(path: Path, header: str, args: argparse.Namespace, opts: dict) -> bool:
+    """Prints the block of a trace under its header; False if the trace cannot be read."""
+    workers = args.j
+    if workers is None:
+        workers = min(MAX_DEFAULT_WORKERS, os.cpu_count() or 1) if path.stat().st_size >= PARALLEL_MIN_SIZE else 1
+    try:
+        res = read_trace(path, workers, opts)
+    # FormatError, of an unsupported trace, is a ValueError too, as is a trace without its start event; mmap
+    # raises ValueError for an empty file.
+    except ValueError as e:
+        print(f"ERROR: {error_text(path, e)}", file=sys.stderr)
+        return False
+    print(f"== {header}")
+    if not res["nof_slots"]:
+        print("no slots in the window")
+        return True
+    if (opts["rntis"] or opts["ues"]) and not res["agg"].ues:
+        print("no grants or reports of the filtered UEs in the window")
+        return True
+    print_summary(res)
+    if args.summary:
+        return True
+    print()
+    if args.grants:
+        print_grants(res, args.grants, args.max_rows)
+    else:
+        print_periods(res, args.max_rows)
+    return True
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("path")
@@ -246,41 +286,18 @@ def main() -> int:
             "period": args.period,
             "grants": args.grants}
 
-    status = 0
     try:
-        paths = traces_in(args.path)
+        paths = schedtrace.find_traces(args.path)
     except FileNotFoundError as e:
         print(f"ERROR: {e}", file=sys.stderr)
         return 1
-    for path in paths:
-        workers = args.j
-        if workers is None:
-            workers = min(MAX_DEFAULT_WORKERS, os.cpu_count() or 1) if path.stat().st_size >= PARALLEL_MIN_SIZE else 1
-        try:
-            res = read_trace(path, workers, opts)
-        # FormatError, of an unsupported trace, is a ValueError too, as is a trace without its start event; mmap
-        # raises ValueError for an empty file.
-        except ValueError as e:
-            print(f"ERROR: {error_text(path, e)}", file=sys.stderr)
+    status = 0
+    for header, trace in blocks(Path(args.path), paths):
+        if trace is None:
+            print(f"== {header}\nno schedtrace_cell*.bin")
+        elif not print_trace(trace, header, args, opts):
             status = 1
-            continue
-        print(f"== {path}")
-        if not res["nof_slots"]:
-            print("no slots in the window")
-            continue
-        if (rntis or args.ue) and not res["agg"].ues:
-            print("no grants or reports of the filtered UEs in the window")
-            continue
-        print_summary(res)
-        if args.summary:
-            continue
-        print()
-        if args.grants:
-            print_grants(res, args.grants, args.max_rows)
-        else:
-            print_periods(res, args.max_rows)
     return status
-
 
 if __name__ == "__main__":
     sys.exit(main())

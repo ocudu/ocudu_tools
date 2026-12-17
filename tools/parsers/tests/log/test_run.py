@@ -107,3 +107,16 @@ class RunDirTest(unittest.TestCase):
     def test_no_log(self):
         with self.assertRaises(FileNotFoundError):
             run.find_log(self.dir)
+
+    def test_test_dirs(self):
+        tests = self.dir / "e2e" / "log" / "tests" / "iperf.py"
+        names = ["test_gnb[b.tcp_uplink]", "test_gnb[a.udp_downlink]"]
+        for name in names:
+            (tests / name / "ocudu-gnb-1" / "2026-01-01_10-00-00").mkdir(parents=True)
+        (tests / "other").mkdir()
+        self.assertEqual(run.test_dirs(self.dir), [tests / n for n in sorted(names)])
+        # Inside a test, or a file, there are none.
+        self.assertEqual(run.test_dirs(tests / names[0] / "ocudu-gnb-1"), [])
+        self.assertEqual(run.test_dirs(tests / names[0]), [])
+        self.assertEqual(run.test_name(tests / names[0] / "ocudu-gnb-1" / "gnb.log"), names[0])
+        self.assertIsNone(run.test_name(tests))

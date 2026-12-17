@@ -87,6 +87,19 @@ class SchedtraceUeMetricsTest(unittest.TestCase):
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertIn("no slots in the window", res.stdout)
 
+    def test_block_per_test_of_a_job(self):
+        with tempfile.TemporaryDirectory() as d:
+            tests = Path(d) / "log" / "tests" / "iperf.py"
+            for name in ("test_gnb[a_udp]", "test_gnb[b_tcp]"):
+                (tests / name / "ocudu-gnb-1" / "2026-01-01_10-00-00").mkdir(parents=True)
+            (tests / "test_gnb[a_udp]" / "ocudu-gnb-1" / "2026-01-01_10-00-00" / "schedtrace_cell0.bin").write_bytes(
+                TRACE.read_bytes())
+            res = run(d, "--summary")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertRegex(res.stdout, r"^== test_gnb\[a_udp\]: ocudu-gnb-1/2026-01-01_10-00-00/schedtrace_cell0.bin\n"
+                                     r"slots=1 ")
+        self.assertIn("\n== test_gnb[b_tcp]\nno schedtrace_cell*.bin", res.stdout)
+
     def test_invalid_rnti(self):
         res = run(str(TRACE), "--rnti", "zz")
         self.assertNotEqual(res.returncode, 0)

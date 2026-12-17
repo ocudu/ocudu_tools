@@ -244,3 +244,16 @@ def read(path: str | os.PathLike[str], grid_only: bool = False) -> Iterator[dict
                 _warn_corrupt("event", pos, os.fspath(path))
                 return
             yield event
+
+
+def find_traces(path: str | os.PathLike[str]) -> list[Path]:
+    """The traces of a path: a file itself, else the schedtrace_cell*.bin under a directory, by path. Raises
+    FileNotFoundError without one.
+    """
+    p = Path(path)
+    if p.is_file():
+        return [p]
+    found = sorted(p.rglob("schedtrace_cell*.bin")) if p.is_dir() else []
+    if not found:
+        raise FileNotFoundError(f"No schedtrace_cell*.bin at {p}")
+    return found

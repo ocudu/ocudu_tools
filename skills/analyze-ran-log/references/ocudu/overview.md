@@ -29,6 +29,11 @@ anomalies. Reading it:
 - Traffic figures are **per-UE peaks, not per-cell**, and the script computes
   **no BLER**: don't invent either.
 
+Given a directory of several Retina `test_*[...]` runs, e.g. a CI job's, the
+script prints one summary per run, headed by its test name; for the per-UE
+scheduler totals of their traces, `schedtrace_ue_metrics.py <dir> --summary`
+does the same, with an empty block for a run without a trace.
+
 If the script fails, collect the same with `ocudu_log_search.py` (`query.md`).
 UE-lifecycle latency (creation, reconfiguration, removal timings):
 `latency-profiling.md`.

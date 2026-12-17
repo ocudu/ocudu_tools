@@ -20,6 +20,12 @@ wrong fix.
   expected vs observed, and the approximate time/slot window.
 - Run the type's summary script if it hasn't run for this input
   (`references/<kind>/overview.md` names it); its anomalies are the first leads.
+- When the run has siblings (a CI job's runs of the same test family with other
+  parameters), summarise every run first, in one call where the summary script
+  takes the job directory, and diff the failing run against a passing one at
+  the same procedure stage. A signal the passing runs share is context, not the
+  cause; where they diverge (how far the signal goes, whether it recovers) is
+  the lead.
 - With several components, align clocks first per
   `references/correlate/overview.md`; a misalignment invalidates every later
   correlation.
