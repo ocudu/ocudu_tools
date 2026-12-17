@@ -55,7 +55,7 @@ Examples:
   python3 ocudu_log_search.py gnb.log --layer NGAP --ue 0
 
   # Count intra-CU handovers completed (target side, info level)
-  python3 ocudu_log_search.py gnb.log --layer CU-CP --pattern 'Handover Target Routine" finished' --count
+  python3 ocudu_log_search.py gnb.log --layer CU-CP --pattern 'Intra CU Handover Target Routine" finished successfully' --count
 
   # PHY CRC failures in a window (partial timestamp form OK)
   python3 ocudu_log_search.py gnb.log --layer PHY --pattern "crc=KO" \\
