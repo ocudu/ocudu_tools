@@ -25,7 +25,7 @@ docs (`registration.md`, `pdu-session-setup.md`, `ue-context-release.md`, …).
 | NGAP UE | E1AP `gNB-CU-CP-UE-E1AP-ID` / `gNB-CU-UP-UE-E1AP-ID` | The UPF TEID of NGAP PDUSessionResourceSetup is the one in E1AP BearerContextSetup. |
 | F1AP `C-RNTI` (InitialULRRCMessageTransfer, or UEContextSetupResponse on a HO target) | MAC `mac-nr.rnti` | Direct equality. |
 
-`ue_table.py` makes these joins, with the gNB log, into one row per UE:
+`scripts/correlate/ue_table.py` makes these joins, with the gNB log, into one row per UE:
 
 ```bash
 python3 ${CLAUDE_SKILL_DIR}/scripts/correlate/ue_table.py <run-dir>

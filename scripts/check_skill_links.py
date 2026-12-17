@@ -225,14 +225,22 @@ _skill_files: dict[Path, set[str]] = {}
 _skill_heads: dict[Path, set[str]] = {}
 
 
+def _walk_names(top: Path, recurse: bool = True) -> set[str]:
+    """File names under top, following symlinks (scripts/_lib/parsers)."""
+    names: set[str] = set()
+    if not top.is_dir():
+        return names
+    for root, _dirs, files in os.walk(top, followlinks=True):
+        if "__pycache__" not in root:
+            names.update(files)
+        if not recurse:
+            break
+    return names
+
+
 def _files_of(skill: Path) -> set[str]:
-    """File names under skill/, following the scripts/_lib symlink."""
     if skill not in _skill_files:
-        names: set[str] = set()
-        for root, _dirs, files in os.walk(skill, followlinks=True):
-            if "__pycache__" not in root:
-                names.update(files)
-        _skill_files[skill] = names
+        _skill_files[skill] = _walk_names(skill)
     return _skill_files[skill]
 
 
@@ -245,19 +253,53 @@ def _heads_of(skill: Path) -> set[str]:
     return _skill_heads[skill]
 
 
+def _doc_type(md: Path, skill: Path) -> str | None:
+    """The references/<type>/ subtree md sits in, if any."""
+    parts = md.relative_to(skill).parts
+    if len(parts) > 2 and parts[0] == "references":
+        return parts[1]
+    return None
+
+
+def _reader_scope(md: Path, skill: Path) -> set[str]:
+    """Names a reader of md finds without a path: nearby docs and scripts."""
+    kind = _doc_type(md, skill)
+    # Docs above the subtrees name per-type files generically (each type's
+    # `query.md`) or right after the dir that holds them.
+    if kind is None:
+        return _files_of(skill)
+    refs = skill / "references"
+    scripts = skill / "scripts"
+    names = _walk_names(refs / kind)
+    names |= _walk_names(scripts / kind, recurse=False)
+    names |= _walk_names(refs, recurse=False)
+    names |= _walk_names(skill, recurse=False)
+    names |= _walk_names(scripts, recurse=False)
+    names |= _walk_names(scripts / "_lib")
+    return names
+
+
 def check_bare_names(md: Path, text: str) -> None:
-    """Bare `name.md` / `name.py` must name a file of the skill or the repo root."""
+    """Bare `name.md` / `name.py` must name a file a reader of md finds by name.
+
+    In a references/<type>/ doc that is its own dir, its subtree, scripts/<type>/,
+    the top-level references and scripts, and the repo root; a name found only in
+    another subtree needs its path. Docs above the subtrees see the whole skill.
+    """
     skill = owning_skill(md)
     if skill is None or skill.name not in BARE_CHECK_SKILLS:
         return
-    names = _files_of(skill)
+    scope = _reader_scope(md, skill)
     prose = strip_fences(text)
     for regex in (BARE_DOC, BARE_PY):
         for m in regex.finditer(prose):
             name = m.group(1)
-            if name in names or (REPO / name).exists() or name in BARE_NAME_ALLOW:
+            if name in scope or (REPO / name).exists() or name in BARE_NAME_ALLOW:
                 continue
-            errors.append(f"{rel(md)}: names {name}, which is not in the skill")
+            if name in _files_of(skill):
+                errors.append(f"{rel(md)}: names {name} of another subtree; give the path")
+            else:
+                errors.append(f"{rel(md)}: names {name}, which is not in the skill")
     for m in SCRIPT_REL.finditer(prose):
         if not (skill / m.group(1)).exists():
             errors.append(f"{rel(md)}: {m.group(1)} does not exist")
