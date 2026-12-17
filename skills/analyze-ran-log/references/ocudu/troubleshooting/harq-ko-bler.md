@@ -103,6 +103,9 @@ OKs of the same UE:
 ```bash
 python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/schedtrace_ue_metrics.py <trace or run dir> --grants crc --rnti 0x4601
 python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/schedtrace_ue_metrics.py <trace or run dir> --rnti 0x4601 --period 0.01
+# SRs, PUCCH and CSI still arriving while PUSCH fails.
+python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/schedtrace_harq.py <trace or run dir> --timeline --rnti 0x4601 \
+  --after <t0> --before <t1> --kinds sr,pucch,csi,crc
 ```
 
 **Cascade that follows:** the UE keeps sending SRs while ignoring the grants.
@@ -112,7 +115,8 @@ Cells", release SRS, clear configured grants and "initiate a Random Access
 procedure (see clause 5.1) on the SpCell and cancel all pending SRs". So
 `pucch_snr_db` collapses and `nof_pucch_f2f3f4_invalid_csis` rises, and every
 later SR becomes a RA: RARs with fresh TC-RNTIs every few tens of ms, of which
-only the C-RNTI contention-resolution grant gets a PUSCH. If those grants are
+only the C-RNTI contention-resolution grant gets a PUSCH (`--timeline --kinds
+rar,pusch`; Msg3 CRCs are not traced). If those grants are
 ignored too, RA fails and the UE declares RLF and reestablishes; its RLF report,
 when retrieved, says `rlf-Cause` `randomAccessProblem` with `contentionDetected`
 (TS 38.331).
@@ -121,10 +125,11 @@ when retrieved, says `rlf-Cause` `randomAccessProblem` with `contentionDetected`
 
 - Identical grant: the most decisive check. Find a grant with the same DCI
   format, search space, VRBs, MCS and k2 that got a CRC OK shortly before the
-  first KO (`schedtrace_harq.py --rnti <R> --dir ul --slot <S.s>`).
-- NDI continuity per HARQ process across the KO window.
+  first KO: `schedtrace_harq.py --timeline --rnti <R> --kinds pusch` around the
+  KO onset lists each grant with its DCI, ss, VRBs, MCS, NDI, k2 and CRC.
+- NDI continuity per HARQ process across the KO window (same rows).
 - TA: `timeAlignmentTimer` in the RRC Setup CellGroupConfig, and the TA
-  commands in the schedtrace (format 2.2 or later).
+  commands in the schedtrace (`--timeline --kinds ta`, format 2.2 or later).
 - Closed-loop PUSCH power control: `enable_cl_loop_pw_control` in the CONFIG
   echo; when false, every TPC is 0 dB.
 
