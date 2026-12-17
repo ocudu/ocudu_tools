@@ -4,10 +4,16 @@
 # SPDX-License-Identifier: BSD-3-Clause-Open-MPI
 
 """
-ocudu_metrics.py — Query the METRICS lines of an OCUDU log.
+ocudu_metrics.py — Query the METRICS lines of an OCUDU log, or its metrics.json.
 
 Parses the [METRICS] lines with the `parsers` package of this repo (values normalized to us, bps and plain numbers),
 and prints, for a layer, statistics of its fields or its rows, filtered by context fields and time.
+
+When the log has no rows of the layer, e.g. with metrics logging off, and a metrics.json sits beside it, reads the
+scheduler metrics of that instead: layers sched (cell_metrics) and sched_ue (ue_list entries), fields under their
+metrics.json names and in its units, which differ from those of the log: e.g. ta_ns, delays in ms, and 0 where the log
+prints n/a. It also holds fields the log lines lack, e.g. pucch_snr_db, pusch_ta_ns and pucch_ta_ns: --json reads it
+even when the log has the rows.
 
 Usage:
   python3 ocudu_metrics.py <path>                                   # layers, row counts, time spans and fields
@@ -15,8 +21,9 @@ Usage:
   python3 ocudu_metrics.py <path> --layer sched_ue --fields dl_brate,dl_mcs --by ue
   python3 ocudu_metrics.py <path> --layer sched_ue --where rnti=0x4601 --rows --fields dl_brate,ul_brate
   python3 ocudu_metrics.py <path> --layer mac --after 18:18:30 --before 18:18:40
+  python3 ocudu_metrics.py <path> --json --layer sched_ue --rows --fields pucch_snr_db,pusch_snr_db,ul_nof_nok
 
-<path>: a log file or a directory, resolved like ocudu_log_summary.py.
+<path>: a log file, a metrics.json, or a directory, resolved like ocudu_log_summary.py.
 
 Options:
   --layer <L>         Metrics layer, e.g. sched_ue, sched, mac, rlc, exec. Without it, lists the layers.
@@ -26,7 +33,9 @@ Options:
   --after/--before    Time window, as an ISO timestamp (date and time joined by T or a space), a date, or a
                       HH:MM:SS[.ffffff] time of day, compared to the same precision.
   --by <field>        Statistics per value of a context field, e.g. ue, rnti, pci.
-  --rows              Print the rows (line number, time and fields) instead of statistics.
+  --rows              Print the rows (line number, or record index in metrics.json, time and fields) instead of
+                      statistics.
+  --json              Read the metrics.json beside the log, not the log.
   --max-rows <N>      Rows printed at most (default: 200).
   -j <K>              Worker processes (default: one per CPU up to 8 for logs over 64 MB, else 1).
 """
@@ -46,7 +55,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR.parent / "_lib"))
 
 from parsers.log.run import primary_log_in, resolve_run_dir  # noqa: E402
-from parsers.log import metrics, preamble  # noqa: E402
+from parsers.log import metrics, metrics_json, preamble  # noqa: E402
 from parsers.log.search import iso_bound  # noqa: E402
 from parsers.ran.rnti import parse_any  # noqa: E402
 
@@ -64,6 +73,17 @@ def resolve_log(path_str: str) -> Path:
     if log is None:
         raise FileNotFoundError(f"No OCUDU app log under {p}")
     return log
+
+
+def json_rows(path: Path, layer: str | None) -> tuple[list[tuple[int, dict]], dict[str, dict[str, str]]]:
+    """The rows of the layer, or of all, of a metrics.json, as (record index, row), and the units of their fields."""
+    rows = list(metrics_json.rows(metrics_json.load_records(path), [layer] if layer else None))
+    units: dict[str, dict[str, str]] = defaultdict(dict)
+    for _, rec in rows:
+        for k in rec:
+            if u := metrics_json.unit(rec["layer"], k):
+                units[rec["layer"]][k] = u
+    return rows, units
 
 
 def unparsed_kinds(log: Path) -> dict[str, int]:
@@ -156,6 +176,7 @@ def main(argv=None) -> int:
     ap.add_argument("--rows", action="store_true", help="print the rows instead of statistics")
     ap.add_argument("--max-rows", type=int, default=200, help="rows printed at most")
     ap.add_argument("-j", type=int, help="worker processes (default: one per CPU up to 8 for logs over 64 MB)")
+    ap.add_argument("--json", action="store_true", help="read the metrics.json beside the log, not the log")
     args = ap.parse_args(argv)
 
     try:
@@ -178,28 +199,49 @@ def main(argv=None) -> int:
             return 1
         where.append((key, parse_value(value)))
 
-    workers = args.j
-    if workers is None:
-        workers = min(MAX_DEFAULT_WORKERS, os.cpu_count() or 1) if log.stat().st_size >= PARALLEL_MIN_SIZE else 1
-    parser = metrics.MetricsParser(layers)
-    rows = []
-    executor = None
-    if workers > 1:
-        executor = ProcessPoolExecutor(workers, mp_context=multiprocessing.get_context("forkserver"))
-    try:
-        for line_no, rec in parser.parse_file(log, executor):
-            if args.after and not matches_time(rec["timestamp"], args.after, True):
-                continue
-            if args.before and not matches_time(rec["timestamp"], args.before, False):
-                continue
-            if not all(matches_where(rec.get(k), v, k) for k, v in where):
-                continue
-            rows.append((line_no, rec))
-    finally:
-        if executor:
-            executor.shutdown()
+    def kept(rec: dict) -> bool:
+        if args.after and not matches_time(rec["timestamp"], args.after, True):
+            return False
+        if args.before and not matches_time(rec["timestamp"], args.before, False):
+            return False
+        return all(matches_where(rec.get(k), v, k) for k, v in where)
 
-    print(f"Log: {log}")
+    json_path = log if log.suffix == ".json" else log.parent / "metrics.json"
+    from_json = log.suffix == ".json" or args.json
+    rows = []
+    if not from_json:
+        workers = args.j
+        if workers is None:
+            workers = min(MAX_DEFAULT_WORKERS, os.cpu_count() or 1) if log.stat().st_size >= PARALLEL_MIN_SIZE else 1
+        parser = metrics.MetricsParser(layers)
+        nof_parsed = 0
+        executor = None
+        if workers > 1:
+            executor = ProcessPoolExecutor(workers, mp_context=multiprocessing.get_context("forkserver"))
+        try:
+            for line_no, rec in parser.parse_file(log, executor):
+                nof_parsed += 1
+                if kept(rec):
+                    rows.append((line_no, rec))
+        finally:
+            if executor:
+                executor.shutdown()
+        all_units = parser.units
+        print(f"Log: {log}")
+        if not nof_parsed and json_path.is_file() and (not args.layer or args.layer in metrics_json.ROW_LAYERS):
+            from_json = True
+            print(f"No METRICS rows{f' of {args.layer}' if args.layer else ''} in the log")
+    if from_json:
+        if args.layer and args.layer not in metrics_json.ROW_LAYERS:
+            print(f"Error: metrics.json is read for layers {', '.join(metrics_json.ROW_LAYERS)} only", file=sys.stderr)
+            return 1
+        if not json_path.is_file():
+            print(f"Error: no metrics.json beside {log}", file=sys.stderr)
+            return 1
+        parsed, all_units = json_rows(json_path, args.layer)
+        rows = [(index, rec) for index, rec in parsed if kept(rec)]
+        print(f"metrics.json: {json_path}")
+
     if not args.layer:
         by_layer = defaultdict(list)
         for line_no, rec in rows:
@@ -207,17 +249,17 @@ def main(argv=None) -> int:
         for layer, recs in sorted(by_layer.items()):
             fields = sorted({k for r in recs for k in r} - {"timestamp", "layer"})
             print(f"\n{layer}: {len(recs)} rows, {recs[0]['timestamp']:%H:%M:%S} .. {recs[-1]['timestamp']:%H:%M:%S}")
-            units = parser.units[layer]
+            units = all_units[layer]
             print("  fields: " + ", ".join(f + (f" [{units[f]}]" if f in units else "") for f in fields))
         if not by_layer:
             print("No METRICS rows.")
         # Rows of other layers are left out of the parse, e.g. the CU-CP NGAP and RRC metrics.
-        if kinds := unparsed_kinds(log):
+        if not from_json and (kinds := unparsed_kinds(log)):
             listed = ", ".join(f"{k} ({n})" for k, n in sorted(kinds.items(), key=lambda kv: -kv[1]))
             print(f"\n{sum(kinds.values())} METRICS lines not parsed: {listed}")
         return 0
 
-    units = parser.units[args.layer]
+    units = all_units[args.layer]
     recs = [r for _, r in rows]
     span = f" ({recs[0]['timestamp']:%H:%M:%S.%f} .. {recs[-1]['timestamp']:%H:%M:%S.%f})" if recs else ""
     print(f"Layer {args.layer}: {len(recs)} rows{span}")
@@ -236,7 +278,7 @@ def main(argv=None) -> int:
         fields = sorted({k for r in recs for k, v in r.items() if is_number(v)})
 
     if args.rows:
-        header = ["line", "time", *fields]
+        header = ["record" if from_json else "line", "time", *fields]
         print("  " + "  ".join(header))
         for line_no, rec in rows[: args.max_rows]:
             values = [fmt(rec.get(f)) for f in fields]

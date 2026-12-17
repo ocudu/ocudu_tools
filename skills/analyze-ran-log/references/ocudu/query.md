@@ -60,13 +60,19 @@ parsed in parallel:
 python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/ocudu_metrics.py <gnb.log>                     # layers and fields
 python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/ocudu_metrics.py <gnb.log> --layer sched_ue \
   [--fields dl_brate,ul_brate,dl_mcs] [--by ue|rnti|pci] [--where rnti=0x4601] \
-  [--after <T>] [--before <T>] [--rows] [-j <workers>]
+  [--after <T>] [--before <T>] [--rows] [--json] [-j <workers>]
 ```
 
 Without `--rows`: count/min/mean/max per field; with it, the rows with their log
 line numbers. The layer listing ends with METRICS lines of no known layer; grep
-those. With no `[METRICS]` lines, parse `metrics.json` in python
-(`reference/log-format.md` § metrics.json).
+those. When the log has no rows of the layer (metrics logging off) and a
+`metrics.json` sits beside it, the script says so and reads that instead, for
+`sched` (`cells[].cell_metrics`) and `sched_ue` (`cells[].ue_list[]`), with
+the same flags. Fields keep their `metrics.json` names and units, not the log's:
+`ta_ns`, `nof_pucch_f2f3f4_invalid_csis`, delays in ms, and 0 where the log
+prints n/a; the layer listing shows them. `--json` reads it even when the log
+has the rows, for fields the log lines lack: `pucch_snr_db`, `pusch_ta_ns`,
+`pucch_ta_ns`.
 
 **Scheduler collisions** — for "does the scheduler allocate overlapping resources",
 search the scheduler event traces (`schedtrace_cell<N>.bin`, written when the

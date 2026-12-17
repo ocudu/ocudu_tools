@@ -14,6 +14,7 @@ Usage:
 
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
 import tempfile
@@ -30,6 +31,20 @@ SAMPLE_GNB_LOG = """\
 2026-06-29T14:10:11.345500 [SCHED   ] [I] [   35.0] Slot decisions pci=1 t=5us (1 PDSCH, 0 PUSCHs, 0 PUCCHs)
 2026-06-29T14:10:11.345650 [METRICS ] Scheduler UE ue=81 pci=1 rnti=0x4666 metrics: cqi=15 dl_ri=1.0 dl_mcs=13 dl_brate=8.78kbps dl_nof_ok=8 dl_nof_nok=0 dl_error_rate=0% dl_bs=0 dl_nof_prbs=72 dl_olla=0 pusch_snr_db=49.3 pusch_rsrp_db=-11.0 ul_ri=1 ul_mcs=22 ul_brate=12.9kbps ul_nof_ok=3 ul_nof_nok=0 ul_error_rate=0% ul_nof_prbs=36 bsr=0 sr_count=3 f0f1_invalid_harqs=0 f2f3f4_invalid_harqs=0 f2f3f4_invalid_csis=3 pusch_invalid_harqs=0 pusch_invalid_csis=0 ul_olla=0 ta=-8ns srs_ta=n/a last_phr=38 max_pdsch_distance=80ms max_pusch_distance=40ms avg_ul_ce_delay=2.33ms max_ul_ce_delay=2.5ms avg_crc_delay=2.17ms max_crc_delay=2.5ms avg_pusch_harq_delay=n/a max_pusch_harq_delay=n/a avg_pucch_harq_delay=2ms max_pucch_harq_delay=2ms avg_sr_to_pusch_delay=5ms max_sr_to_pusch_delay=5ms max_dl_lcid0_flush_delay=4.5ms max_dl_lcid1_flush_delay=1.5ms
 """
+# Records of a metrics.json as OCUDU writes them, keys sorted: one without cells, two with a cell and its UEs.
+SAMPLE_METRICS_JSON = [
+    {"du": {"du_high": {"f1ap": {"connected": True}}}, "timestamp": "2026-06-29T14:10:10.000"},
+    {"cells": [{"cell_metrics": {"late_ul_harqs": 0, "max_latency": 43, "pci": 1},
+                "ue_list": [{"avg_crc_delay": 4.5, "pci": 1, "pucch_snr_db": 13.4, "pusch_snr_db": -3.9, "rnti": 17921,
+                             "ta_ns": 158.0, "ue": 0, "ul_nof_nok": 19, "ul_nof_ok": 11}]}],
+     "timestamp": "2026-06-29T14:10:11.028"},
+    {"cells": [{"cell_metrics": {"late_ul_harqs": 2, "max_latency": 35, "pci": 1},
+                "ue_list": [{"avg_crc_delay": 0.0, "pci": 1, "pucch_snr_db": 25.5, "rnti": 17921, "ta_ns": 92.5,
+                             "ue": 0, "ul_nof_nok": 122, "ul_nof_ok": 0},
+                            {"pci": 1, "pucch_snr_db": 30.0, "rnti": 17934, "ue": 1, "ul_nof_nok": 0,
+                             "ul_nof_ok": 40}]}],
+     "timestamp": "2026-06-29T14:10:12.028"},
+]
 
 
 class OcuduMetricsTest(unittest.TestCase):
@@ -94,6 +109,51 @@ class OcuduMetricsTest(unittest.TestCase):
         res = subprocess.run(cmd, capture_output=True, text=True)
         self.assertEqual(res.returncode, 1)
         self.assertIn("invalid RNTI", res.stderr)
+
+
+class MetricsJsonFallbackTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+        (self.dir / "metrics.json").write_text("[" + ",\n".join(json.dumps(r) for r in SAMPLE_METRICS_JSON) + "]")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def run_script(self, *args, path: Path | None = None, code: int = 0) -> str:
+        res = subprocess.run([sys.executable, str(SCRIPT), str(path or self.dir), *args], capture_output=True, text=True)
+        self.assertEqual(res.returncode, code, res.stderr)
+        return res.stdout + res.stderr
+
+    def test_log_without_metrics_lines(self):
+        (self.dir / "gnb.log").write_text(SAMPLE_GNB_LOG.splitlines(keepends=True)[0])
+        out = self.run_script("--layer", "sched_ue", "--where", "rnti=4601", "--rows",
+                              "--fields", "ue,pucch_snr_db,pusch_snr_db,ul_nof_nok")
+        self.assertIn("No METRICS rows of sched_ue in the log", out)
+        self.assertIn("Layer sched_ue: 2 rows", out)
+        self.assertRegex(out, r"\n  1  14:10:11.028000  0  13.4  -3.9  19\n")
+        # A field a record leaves out, e.g. pusch_snr_db without PUSCH SNR, is None.
+        self.assertRegex(out, r"\n  2  14:10:12.028000  0  25.5  None  122\n")
+        out = self.run_script("--layer", "sched_ue", "--by", "rnti", "--fields", "ta_ns,avg_crc_delay")
+        self.assertIn("rnti=0x460e: 1 rows", out)
+        self.assertRegex(out, r"ta_ns +n=2 +min=92.5 mean=125.2 max=158 ns")
+        self.assertRegex(out, r"avg_crc_delay +n=2 +min=0 mean=2.25 max=4.5 ms")
+        out = self.run_script("--layer", "sched", "--fields", "late_ul_harqs")
+        self.assertRegex(out, r"late_ul_harqs +n=2 +min=0 mean=1 max=2")
+        self.assertIn("sched_ue: 3 rows", self.run_script())
+
+    def test_log_rows_first_unless_json(self):
+        (self.dir / "gnb.log").write_text(SAMPLE_GNB_LOG)
+        out = self.run_script("--layer", "sched_ue")
+        self.assertIn("Layer sched_ue: 2 rows", out)
+        self.assertNotIn("metrics.json", out)
+        self.assertIn("Layer sched_ue: 3 rows", self.run_script("--layer", "sched_ue", "--json"))
+        self.assertIn("Layer sched_ue: 3 rows", self.run_script("--layer", "sched_ue", path=self.dir / "metrics.json"))
+
+    def test_layers_not_in_metrics_json(self):
+        (self.dir / "gnb.log").write_text(SAMPLE_GNB_LOG.splitlines(keepends=True)[0])
+        self.assertIn("Layer mac: 0 rows", self.run_script("--layer", "mac"))
+        self.assertIn("read for layers sched, sched_ue only", self.run_script("--layer", "mac", "--json", code=1))
 
 
 if __name__ == "__main__":

@@ -148,4 +148,6 @@ One JSON array of per-period records (`[ {...}, {...} ]`): parse it whole with
 alternate by kind, e.g. MAC latency (`du.du_high.mac`) and scheduler cells
 (`cells[].cell_metrics`, `cells[].event_list[]`, `cells[].ue_list[]`). The set
 of records and fields varies by build and `metrics.layers.*` config: list the
-keys before relying on one. `ocudu_log_summary.py` rolls up the common ones.
+keys before relying on one. `ocudu_log_summary.py` rolls up the common ones;
+`ocudu_metrics.py` queries the per-cell and per-UE scheduler rows (`../query.md`
+Metrics questions). Keys are sorted, and `rnti` is decimal.

@@ -1,8 +1,9 @@
 # SPDX-FileCopyrightText: Copyright (C) 2021-2026 Software Radio Systems Limited
 # SPDX-License-Identifier: BSD-3-Clause-Open-MPI
 
-"""The metrics.json that OCUDU applications write, a JSON array of metric records, and a rollup of its scheduler cell
-metrics: peaks, HARQ and allocation failures, Msg3 outcomes and events.
+"""The metrics.json that OCUDU applications write, a JSON array of metric records: a rollup of its scheduler cell
+metrics (peaks, HARQ and allocation failures, Msg3 outcomes and events), and its scheduler cell and UE metrics as rows
+like the records of parsers.log.metrics.
 """
 
 from __future__ import annotations
@@ -10,7 +11,8 @@ from __future__ import annotations
 import json
 import os
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
+from datetime import datetime
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -20,6 +22,15 @@ from typing import Any
 # builds before June 2026 the one of both.
 _FAILED_PDCCH_KEYS = ("failed_dl_pdcch", "failed_ul_pdcch")
 _FAILED_PDCCH_OLD_KEY = "nof_failed_pdcch_allocs"
+# Layers of rows(), named as the METRICS layers of parsers.log.metrics that print the same metrics.
+ROW_LAYERS = ("sched", "sched_ue")
+# Context fields of the rows of each layer, first in rows() as in the METRICS lines; metrics.json sorts its keys.
+_CONTEXT = {"sched": ("pci", "nci"), "sched_ue": ("ue", "pci", "rnti")}
+# Units of the fields of rows() that their names do not carry.
+_UNITS = {
+    "sched": {"average_latency": "us", "max_latency": "us", "avg_prach_delay": "slots"},
+    "sched_ue": {"dl_brate": "bps", "ul_brate": "bps", "max_pdsch_distance": "ms", "max_pusch_distance": "ms"},
+}
 
 
 @dataclass
@@ -99,3 +110,49 @@ def rollup(records: Iterable[Any]) -> MetricsRollup:
                 if t := ev.get("event_type"):
                     out.event_counts[t] += 1
     return out
+
+
+def rows(records: Iterable[Any], layers: Iterable[str] | None = None) -> Iterator[tuple[int, dict[str, Any]]]:
+    """The scheduler metrics of metrics records as (record index, row): a row of layer "sched" per cell, of its
+    cell_metrics, and of layer "sched_ue" per entry of its ue_list, each with the timestamp of its record and its fields
+    under their metrics.json names, RNTIs as 0x hex text. Records without a valid timestamp are skipped.
+    """
+    wanted = set(layers or ROW_LAYERS)
+    for index, obj in enumerate(records):
+        cells = obj.get("cells") if isinstance(obj, dict) else None
+        if not isinstance(cells, list):
+            continue
+        try:
+            ts = datetime.fromisoformat(obj.get("timestamp") or "")
+        except (TypeError, ValueError):
+            continue
+        for cell in cells:
+            if not isinstance(cell, dict):
+                continue
+            if "sched" in wanted and isinstance(cm := cell.get("cell_metrics"), dict):
+                yield index, {"timestamp": ts, "layer": "sched", **_context_first("sched", cm)}
+            if "sched_ue" not in wanted:
+                continue
+            for ue in cell.get("ue_list") or []:
+                if isinstance(ue, dict):
+                    row = {"timestamp": ts, "layer": "sched_ue", **_context_first("sched_ue", ue)}
+                    if isinstance(rnti := ue.get("rnti"), int):
+                        row["rnti"] = f"{rnti:#06x}"
+                    yield index, row
+
+
+def _context_first(layer: str, fields: dict[str, Any]) -> dict[str, Any]:
+    return {**{k: fields[k] for k in _CONTEXT[layer] if k in fields}, **fields}
+
+
+def unit(layer: str, name: str) -> str | None:
+    """The unit of a field of a row of rows(), or None for a count, an index or a value without one."""
+    if u := _UNITS.get(layer, {}).get(name):
+        return u
+    if name.endswith("_ns"):
+        return "ns"
+    if name.endswith("_db"):
+        return "dB"
+    if layer == "sched_ue" and name.endswith("_delay"):
+        return "ms"
+    return None

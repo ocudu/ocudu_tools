@@ -4,6 +4,7 @@
 import json
 import tempfile
 import unittest
+from datetime import datetime
 from pathlib import Path
 
 from parsers.log import console, metrics_json, summary
@@ -187,3 +188,27 @@ class SummaryTest(unittest.TestCase):
             # A run killed while writing leaves the array unclosed, its complete lines still read.
             path.write_text("[\n" + ",\n".join(json.dumps(r) for r in records) + ",\n{\"cells\": [")
             self.assertEqual(metrics_json.load_records(path), records)
+
+    def test_metrics_json_rows(self):
+        records = [
+            {"du": {}, "timestamp": "2026-06-29T14:10:10.000"},
+            {"cells": [{"cell_metrics": {"max_latency": 43, "pci": 1},
+                        "ue_list": [{"pucch_snr_db": 13.4, "rnti": 17921, "ue": 0, "pci": 1}, "x"]}, 3],
+             "timestamp": "2026-06-29T14:10:11.028"},
+            # Without a valid timestamp.
+            {"cells": [{"cell_metrics": {"pci": 1}}], "timestamp": "never"},
+            {"cells": [{"cell_metrics": {"pci": 1}}]},
+        ]
+        rows = list(metrics_json.rows(records))
+        self.assertEqual([(i, r["layer"]) for i, r in rows], [(1, "sched"), (1, "sched_ue")])
+        ue = rows[1][1]
+        self.assertEqual(ue["timestamp"], datetime(2026, 6, 29, 14, 10, 11, 28000))
+        self.assertEqual(ue["rnti"], "0x4601")
+        # Context fields first, as in the METRICS lines.
+        self.assertEqual(list(ue)[2:5], ["ue", "pci", "rnti"])
+        self.assertEqual([r["layer"] for _, r in metrics_json.rows(records, ["sched_ue"])], ["sched_ue"])
+        self.assertEqual([metrics_json.unit("sched_ue", f) for f in ("ta_ns", "pucch_snr_db", "avg_crc_delay",
+                                                                     "ul_brate", "ul_nof_ok")],
+                         ["ns", "dB", "ms", "bps", None])
+        self.assertEqual((metrics_json.unit("sched", "max_latency"), metrics_json.unit("sched", "avg_prach_delay")),
+                         ("us", "slots"))
