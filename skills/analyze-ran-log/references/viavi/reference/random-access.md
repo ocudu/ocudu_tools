@@ -2,6 +2,7 @@
 
 VIAVI-log observation surface. The artifact-agnostic RA ladder is
 `../../common/procedures/random-access.md`; this file is the tester-side view.
+For diagnosing a failed RA, see `../troubleshooting/random-access.md`.
 
 Random access is the most common VIAVI failure signal and the entry point for
 most attach/mobility problems. Every PRACH attempt is an `I: CMPI L2 Random
