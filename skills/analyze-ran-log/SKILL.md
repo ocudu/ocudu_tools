@@ -15,7 +15,7 @@ description: >
   does OCUDU log a handover").
 version: 0.3.0
 user-invocable: true
-allowed-tools: Bash(python3 *analyze-ran-log/scripts*), Bash(python3 -m zipfile *), Bash(python3 -m unittest *), Bash(mkdir:*), Bash(LC_ALL=C grep:*), Bash(grep:*), Bash(git log:*), Bash(git show:*), Bash(git diff:*), Bash(git status:*), Bash(git rev-parse:*), Bash(glab api *jobs/*), Bash(curl -fsSL:*), Bash(ls:*), Bash(file:*), Bash(stat:*), Bash(wc:*), Bash(head:*), Bash(tail:*), Bash(sed -n:*), Bash(sort:*), Bash(uniq:*), Bash(comm:*), Bash(capinfos:*), Bash(tshark:*), Bash(realpath:*), Bash(sha256sum:*), Bash(cat:*), Skill, AskUserQuestion, Edit(**/analyze-ran-log/**), Write(**/analyze-ran-log/**)
+allowed-tools: Bash(python3 *analyze-ran-log/scripts*), Bash(python3 -m zipfile *), Bash(python3 -m unittest *), Bash(mkdir:*), Bash(LC_ALL=C grep:*), Bash(grep:*), Bash(git log:*), Bash(git show:*), Bash(git diff:*), Bash(git status:*), Bash(git rev-parse:*), Bash(glab api *jobs/*), Bash(curl -fsSL:*), Bash(ls:*), Bash(file:*), Bash(stat:*), Bash(wc:*), Bash(head:*), Bash(tail:*), Bash(sed -n:*), Bash(awk:*), Bash(sort:*), Bash(uniq:*), Bash(comm:*), Bash(capinfos:*), Bash(tshark:*), Bash(realpath:*), Bash(sha256sum:*), Bash(cat:*), Skill, AskUserQuestion, Edit(**/analyze-ran-log/**), Write(**/analyze-ran-log/**)
 ---
 
 # Analyze a RAN log / capture / run
