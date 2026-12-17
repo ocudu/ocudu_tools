@@ -36,8 +36,8 @@ PDU message bodies, indented with spaces).
 | NAS | `HH:MM:SS.mmm [NAS] DL/UL UE_ID CHANNEL: MSG_TYPE` | NAS message |
 | RRC | `HH:MM:SS.mmm [RRC] DL f000 CELL_ID CHANNEL: MSG_TYPE` | Broadcast (before attach); the UE_ID field is the fixed pseudo-id `f000`, not an SFN |
 | RRC | `HH:MM:SS.mmm [RRC] DL/UL UE_ID CELL_ID CHANNEL: MSG_TYPE` | Dedicated (after attach) |
-| PHY | `HH:MM:SS.mmm [PHY] DL UE_ID CELL_ID RNTI SFN.SF CHANNEL: PARAMS` | DL channel event |
-| PHY | `HH:MM:SS.mmm [PHY] UL UE_ID CELL_ID RNTI SFN.SF CHANNEL: PARAMS` | UL channel event |
+| PHY | `HH:MM:SS.mmm [PHY] DL UE_ID CELL_ID RNTI SFN.SLOT CHANNEL: PARAMS` | DL channel event; before attach UE_ID/RNTI are `-` (e.g. `DL - 00 - - PSS:`) |
+| PHY | `HH:MM:SS.mmm [PHY] UL UE_ID CELL_ID RNTI SFN.SLOT CHANNEL: PARAMS` | UL channel event (e.g. `UL 0001 00 - 32.19 PRACH:`) |
 | MAC | `HH:MM:SS.mmm [MAC] DL/UL UE_ID CELL_ID LCID:len ... ` | MAC PDU |
 | RLC | `HH:MM:SS.mmm [RLC] DL/UL UE_ID CHANNEL SN=N` | RLC PDU |
 | PDCP | `HH:MM:SS.mmm [PDCP] UL UE_ID CHANNEL SN=N` | PDCP SDU |
@@ -48,7 +48,7 @@ PDU message bodies, indented with spaces).
 up to `ue_count`, so values above `0009` are hex.
 **CELL_ID**: 2-char decimal (e.g. `00`, `01`).
 **RNTI**: 4-char hex (e.g. `4601`, `ffff` for broadcast).
-**SFN.SF**: `NN.M` — system frame number dot subframe (e.g. `16.1`).
+**SFN.SLOT**: system frame number dot slot (e.g. `32.19` at 30 kHz SCS).
 
 ### NAS state values
 
@@ -68,7 +68,8 @@ up to `ue_count`, so values above `0009` are hex.
 | Event | Meaning |
 |---|---|
 | `power_on` | UE turns on, starts cell search |
-| `power_off` | UE initiates deregistration / detach |
+| `power_off` | UE powers off (deregisters first if registered) |
+| `deregister` | UE deregisters (NAS Deregistration request, then RRC release) without powering off |
 | `quit` | UE process exits |
 | `cbr_recv` | Start constant-bit-rate DL traffic |
 | `cbr_send` | Start constant-bit-rate UL traffic |

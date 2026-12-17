@@ -1,4 +1,4 @@
-# Procedure: Throughput degradation
+# Troubleshooting: Throughput degradation
 
 Use this when the run completes but DL or UL throughput is lower than
 expected for the cell BW / MCS, or when the metrics rows show high BLER or
@@ -39,6 +39,13 @@ In `gnb.log` the `[METRICS]` rows are the per-period summary. The
    python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/ocudu_log_search.py gnb.log --layer METRICS \
        --pattern "late_dl_harqs=[1-9]|failed_(common_)?(dl_|ul_)?pdcch=[1-9]" --max-lines 20
    ```
+   Per-period values of a cell or a UE, from the `[METRICS]` lines (run without `--layer` to list the
+   fields of the build; the PDCCH counter names vary):
+   ```bash
+   python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/ocudu_metrics.py gnb.log --layer sched --by pci
+   python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/ocudu_metrics.py gnb.log --layer sched_ue \
+       --fields dl_brate,ul_brate,dl_mcs,ul_mcs,cqi,pusch_snr_db,dl_error_rate,ul_error_rate --by ue
+   ```
 3. Compare MCS to channel quality. With high SNR (`pusch_snr_db > 25`) the
    MCS should be near the cell's max (27 for 256QAM, 28 for 64QAM); much
    lower MCS at high SNR ⇒ link adaptation issue.
@@ -58,8 +65,6 @@ In `gnb.log` the `[METRICS]` rows are the per-period summary. The
   non-zero throttles DL on purpose.
 - **ZMQ simulator host overloaded** — the gNB's metric latency spikes correlate
   with `Late HARQs`. Check `top` / `ps_info_gnb.txt`.
-- **Wrong PRACH config** — many PRACH preambles (`total_prach_preambles`; up to
-  v26.04: `nof_prach_preambles`) but no UE creations.
 - **Spectrum overlap / wrong ARFCN** — UE log won't find the cell (handoff to
   the `amari-ue` type).
 

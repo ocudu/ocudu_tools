@@ -6,13 +6,16 @@ ordinary analysis it is not needed.
 
 ## Scope (hard limits)
 
-- Edit **only** files inside this skill's own `references/<type>/` and
-  `scripts/<type>/` trees (`ocudu`, `amari-ue`, `pcap`, `viavi`, `correlate`),
-  the shared `references/common/` subtree, plus the shared `references/*.md`
-  (the `mode-*.md` playbooks, `ci-retrieval.md`, this file).
-- **Never** touch files elsewhere in the repo or the user's project.
-- **Never** `git add`/`commit`/`push` — leave edits as working-tree diffs for the
-  user to review.
+- A maintenance edit may touch this skill's `SKILL.md`, `scripts/resolve.py`,
+  the `references/<type>/` and `scripts/<type>/` trees (`ocudu`, `amari-ue`,
+  `pcap`, `viavi`, `correlate`), the shared `references/common/` subtree, the
+  shared `references/*.md` (the `mode-*.md` playbooks, `ci-retrieval.md`, this
+  file), and their unit tests in the repo's `tests/`.
+- `scripts/_lib/parsers` links to the repo's `tools/parsers/parsers`: a parser
+  fix goes there, following `tools/parsers/README.md`.
+- Everything else in the repo and the user's project stays as it is.
+- Leave edits as working-tree diffs for the user to review: no `git add`,
+  `commit` or `push`.
 
 ## Step 1 — decide whether it belongs here at all
 
@@ -58,7 +61,9 @@ If item 1 fails, or item 3 or 4 applies, do not edit the skill.
   multi-source procedure trace) → `references/correlate/`
   (`cross-correlation.md`, `ue-identity-map.md`, or `correlate/procedures/*.md`);
   a correlation-script fix → `scripts/correlate/`.
-- **Script bug/feature** → the matching `scripts/<type>/*.py`.
+- **Script bug/feature** → the matching `scripts/<type>/*.py`; classification
+  of an input → `scripts/resolve.py`; a parsing bug shared with `tools/viz` →
+  `tools/parsers/parsers/`.
 - **Playbook / session-conduct learning** — how to run an activity *regardless of
   artifact type*: a loop refinement, a reporting-format change, a conduct rule
   (confidence wording, when to ask), an escalation path →
@@ -109,8 +114,11 @@ For every edit:
 2. Confirm via `AskUserQuestion` (**Apply** / **Edit wording** / **Skip**) — unless
    the user has already explicitly told you to make the change.
 3. Apply on approval.
-4. For a `.py` change, run `python3 -m py_compile` (and re-run it on the input
-   when practical).
+4. For a `.py` change, from the repo root run the skill's tests,
+   `python3 -m unittest discover -s tests -p "test_*.py"`, plus
+   `python3 -m unittest discover -s tools/parsers/tests -t tools/parsers` for a
+   parser change. Add a test for the fixed behaviour, and re-run the script on
+   the input when practical.
 5. Report what changed.
 
 ## Maintenance trigger

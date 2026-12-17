@@ -35,7 +35,7 @@ tshark -r ngap.pcap -Y 'ngap.procedureCode ==  0'   # AMFConfigurationUpdate
 ## Identifier fields (tshark)
 
 - `ngap.RAN_UE_NGAP_ID` — gNB-assigned, present from InitialUEMessage onward.
-- `ngap.AMF_UE_NGAP_ID` — AMF-assigned, present from InitialContextSetupRequest
+- `ngap.AMF_UE_NGAP_ID` — AMF-assigned, present from the first DownlinkNASTransport
   onward.
 - See `../cross-pcap-correlation.md` for joining to F1AP / E1AP, and
   `../../../common/identifiers.md` for the identifier model.

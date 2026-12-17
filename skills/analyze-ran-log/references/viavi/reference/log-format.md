@@ -35,7 +35,7 @@ DD/MM/YY HH:MM:SS:mmm <payload>
 | Class | Shape | Meaning |
 |---|---|---|
 | Command echo | `RSET`, `SELR 0 …`, `CFGR 0 SCS 1 1`, `CONF ORU …`, `STRT`, `SETP …`, `SDLI …`, `FORW …`, `WAIT FOR …`, `MEAS …` | A control command the test script sent to the tester |
-| Command response | `C: <CMD> 0xNN Ok …` | Result of the preceding command; `0x00` = success (every response in a healthy run is `0x00`) |
+| Command response | `C: <CMD> 0xNN Ok …` | Result of the preceding command; `0x00` = success (every response in a healthy run is `0x00`). `C: FORW 0x00 Ok MTE <X>: RETURN CODE:N` carries a second, MTE-level code: non-zero means the MTE rejected `<X>` even though the forward succeeded |
 | Info event | `I: CMPI <subsystem> <event…>` | The runtime event stream — RA, RRC, NAS/MTE, O-RAN, RLC (see § CMPI events) |
 | Tester engine | `I: TMAE 0xN Information/Warning - …`, `TMA_Warning: …` | Tester measurement-engine info/warnings |
 
@@ -53,7 +53,8 @@ DD/MM/YY HH:MM:SS:mmm <payload>
 | `SETP <PARAM> <val>` / `SDLI <ITEM> …` | Set a runtime parameter / enable a data-logging item |
 | `FORW … GETSTATS …` | Request a per-UE statistics dump (see § GETSTATS) |
 
-The tail of a clean run shows `STOP_LOGGING`, then `DISCONNECT` (`C: DISCONNECT 0x00 OK`).
+A clean run ends with `C: DISCONNECT 0x00 OK`, possibly followed by
+`CONVERT_TO_TEXT` progress and `I: TMAE` lines.
 
 ### CMPI events (`I: CMPI …`) — the analysis-relevant signal
 
@@ -79,10 +80,15 @@ The tail of a clean run shows `STOP_LOGGING`, then `DISCONNECT` (`C: DISCONNECT 
 | `ORAN_RU <RU>: ORAN: CU PLANE ACTIVE` or `ORAN_RU ORAN: CU PLANE ACTIVE (Ru <n> on server)` | O-RAN C-plane up for that RU (bring-up gate) |
 | `LN RLC maximum retransmissions reached` | RLC hit max retx (radio-link trouble) |
 | `NRLNULCTRL Warning …` / `NRLNDLSRP Warning …` | UL power-control / DL SRP warnings |
+| `MTE 0 NAS ACTIVE RAT IND:UE Id:N` | NAS reports the UE's active RAT (once per attach) |
+| `MTE 0 ACTIVATE IND: RETURN CODE:N` / `MTE 0 MTS SCENARIO COMPLETE IND: RETURN CODE:N` | Scenario activated / finished; `RETURN CODE:0` = success |
+| `RRC UE Id:N: value of frequency and band is out of range : …` | Logged for every UE at activation in healthy runs too; not a failure |
+| `DTE PPPOE CONNECTION IND: UE Id: N` / `DTE PPPOE DISCONNECTION IND: UE Id: N` | Per-UE PPPoE data session of the traffic generator up / down |
+| `DTE RDA … IND` (`TEST GROUP STARTED/STOPPED`, `INFO`, `ERROR`, `SET ENTITY SERVICE STATES`) | Traffic-generator (RDA) control; `DTE RDA ERROR IND` = traffic setup failed |
 
-**UE Id** is a plain decimal (`0`–`N`), written `UE Id:113` (no space) on most
-event lines and `UE Id: 113` (with a space) on RRC events — match both with
-`UE I[dD]:\s*`.
+**UE Id** is a plain decimal (`0`–`N`), written `UE Id:113` or `UE Id: 113`
+depending on the event (e.g. `RRC UE Id:1:` vs `RRC Cell Selection: UE Id: 1`,
+`DTE PPPOE … UE Id: 1`); match both with `UE I[dD]:\s*`.
 
 ### GETSTATS dump
 
@@ -142,7 +148,7 @@ for k in "NR CONNECTION IND" "NR DISCONNECTION IND" "NR CONNECTION FAILED IND" \
 # Everything about one UE (decimal id), with its multi-line bodies
 LC_ALL=C grep -aA3 'UE Id:113\b\|UE Id: 113\b' "$L" | head -n 200
 
-# UE Id <-> gNB C-RNTI bridge (cross-artifact join — see correlate/ue-identity-map.md)
+# UE Id <-> gNB C-RNTI bridge (cross-artifact join — see ../../correlate/ue-identity-map.md)
 LC_ALL=C grep -a 'Random Access Complete' "$L" \
   | grep -oE 'UE Id:[0-9]+ \(TC-RNTI: 0x[0-9A-Fa-f]+'
 
@@ -169,7 +175,3 @@ LC_ALL=C grep -a "^$TS " "$L" | head -n 200
 # Run time span (first / last timestamp)
 LC_ALL=C grep -aoE '^[0-9]{2}/[0-9]{2}/[0-9]{2} [0-9:]{12}' "$L" | sed -n '1p;$p'
 ```
-
-Prefer the helper scripts (`viavi_log_summary.py`, `viavi_log_search.py`) over
-hand grep — they handle the `.zip`, CRLF, multi-line blocks and GETSTATS records
-for you.

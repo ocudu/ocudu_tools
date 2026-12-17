@@ -8,7 +8,9 @@ Read `cross-correlation.md` first if not already loaded.
 ## clock / slot alignment
 
 ```bash
-python3 ${CLAUDE_SKILL_DIR}/scripts/correlate/align_clocks.py <run-dir>
+python3 ${CLAUDE_SKILL_DIR}/scripts/correlate/align_clocks.py <test-dir>
+# A dir without Retina component dirs, e.g. a bare gnb.log + pcaps:
+python3 ${CLAUDE_SKILL_DIR}/scripts/correlate/align_clocks.py --cu <gnb.log> [--gnb <gnb or du log>] [--ue <ue.log>]
 ```
 
 Checks log↔pcap (expected Δ≈0 — same process, so this is a sanity / display-TZ

@@ -159,7 +159,7 @@ state transitions:
 | Field | Format | Where |
 |---|---|---|
 | `ue=N` | Decimal UE index local to CU-CP | RRC / CU-CP / CU-CP-F1 / NGAP / GTPU / PDCP |
-| `du_ue=N` | UE index local to DU | F1AP-related lines |
+| `du_ue=N` | gNB-DU UE F1AP ID (not the DU `ue=` index) | F1AP-related lines |
 | `cu_ue=N` | UE index local to CU on F1 | F1AP-related lines |
 | `ran_ue=N` | RAN UE NGAP ID | NGAP |
 | `amf_ue=N` | AMF UE NGAP ID | NGAP (only after first DL from AMF) |

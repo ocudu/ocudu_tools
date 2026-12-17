@@ -33,8 +33,8 @@ the VIAVI `UE Id` (`*_Command_Log*.txt`).
   reestablishment. RNTIs are **recycled** within a run — disambiguate a reused
   RNTI by the surrounding event or time, never assume continuity.
 - **F1AP UE IDs** — the CU↔DU pair for one UE on the F1 interface. The DU ID
-  appears first (from the initial UL RRC transfer); the CU ID once the CU has sent
-  UE Context Setup.
+  appears first (from the initial UL RRC transfer); the CU ID from the CU's first
+  DL RRC message transfer.
 - **E1AP UE IDs** — the CU-CP↔CU-UP pair for one UE's bearer context. Second-most
   stable (survive intra-CU HO: the bearer is modified, not recreated).
 - **NGAP UE IDs** — the gNB↔AMF pair. `RAN-UE-NGAP-ID` restarts at 1 when the gNB

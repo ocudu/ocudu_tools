@@ -87,10 +87,3 @@ grep -c "RRC reestablishment request" ue.log
 # PHY failures before reestablishment (look for CRC FAIL spike)
 grep -n "crc=FAIL" ue.log | head -20
 ```
-
----
-
-## Diagnosing failures
-
-For the investigation checklist (and failure markers), see
-`../troubleshooting/handover.md`.

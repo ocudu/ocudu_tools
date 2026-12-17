@@ -5,6 +5,10 @@ handover and reestablishment sequences, see `../reference/handover.md`.
 
 ## Investigation checklist
 
+First check `log_options` in `amarisoft_ue.cfg`: at `all.level=warn` (Retina)
+`ue.log` holds no PHY/RRC/NAS info records, so the greps below return nothing.
+Use the `metrics.json` counters (summary script) and the gNB side instead.
+
 ### HO: expected but not seen
 
 1. Check if HO was supposed to happen (config has multiple cells, or intra-RU HO test):
@@ -35,9 +39,9 @@ handover and reestablishment sequences, see `../reference/handover.md`.
    python3 ${CLAUDE_SKILL_DIR}/scripts/amari-ue/ue_log_search.py ue.log \
      --layer PHY --pattern "PRACH:" --after <HO-time>
    ```
-4. If PRACH retried many times → RA failure; if no PRACH → the UE likely used a
-   preconfigured CFRA preamble (the gNB pre-assigns it), so a HO can complete with
-   no visible PRACH line — that absence is normal, not a failure.
+4. Many PRACH lines on the target cell → RA failure there. CFRA still sends a
+   preamble, so no PRACH line at all means either the log level hides PHY
+   records or the HO was RACH-less; check the gNB log for the target-cell RA.
 
 ### Reestablishment: rejected or looping
 
@@ -48,7 +52,3 @@ handover and reestablishment sequences, see `../reference/handover.md`.
 2. If followed by `RRC setup` (not `RRC reestablishment`) → gNB rejected,
    forcing full re-attach. Likely the UE's context was released on the gNB side.
 3. If no response at all → gNB did not respond; check gNB logs.
-
-## Cross-references
-
-- ../reference/handover.md — the expected sequence this walks against.

@@ -3,7 +3,7 @@
 ## inventory
 
 Resolve already reported the run dir and which of `ue.log`, `stdout.log`,
-`amarisoft_ue.cfg` are present.
+`amarisoft_ue.cfg`, `metrics.json` are present.
 
 ## run summary script
 
@@ -19,8 +19,10 @@ Emits, in one pass:
 - UE configuration (band, BW, UE count, IMSI, sim events)
 - Run start/end time and duration
 - UE software version and RF port info
-- NAS state timeline (deduped, state changes only)
-- Key RRC messages (setup, reconfigurations, reestablishments)
+- NAS state timeline (deduped, state changes only) and final NAS state; multi-UE:
+  UEs seen, UEs that reached REGISTERED, final-state breakdown
+- Key RRC messages (setup, reconfigurations, reestablishments); multi-UE: counts
+  per message type
 - Procedure counts: PRACH attempts, handovers, reestablishments, PHY CRC failures,
   error log lines (non-PHY records with fail/failed/failure/error/expired/reject,
   e.g. `Contention resolution failed or timer expired`; ue.log has no severity field)
@@ -29,18 +31,18 @@ Emits, in one pass:
   setup, registration, PDU session), per-cell DL/UL bitrate (last interval) and DL
   error / UL retx counts summed over all records
 - Traffic stats: CBR sent/received with loss percentage
-- Sim events timeline (power_on, cbr_recv/cbr_send, power_off, quit)
+- Sim events timeline (power_on, cbr_recv/cbr_send, deregister, power_off, quit);
+  multi-UE: counts per event
 - Anomalies (packet loss > 1%, PHY errors, unexpected final NAS state; from
   `metrics.json`: PRACH > 2× RRC setups + reestablishments (RA failures),
   registration accepts below the UE count, `*_reject` counters; a UL test, cbr_send
-  `bit_rate` ≥ 1 kbit/s, with `CBR_SEND: sent 0` or no CBR_SEND result)
-
-If the script is absent or fails, fall back to the grep recipes in
-`reference/log-format.md`.
+  `bit_rate` ≥ 1 kbit/s or unknown, with `CBR_SEND: sent 0` or no CBR_SEND result;
+non-trivial `stdout.log` warnings)
 
 ## stdout quick-scan
 
-`stdout.log` is short — read it in full to capture:
+Read `stdout.log` in full when `wc -l` is under ~300 lines (load tests reach
+400k); otherwise grep it (`reference/log-format.md` § Key grep recipes). Capture:
 
 - UE version
 - RF port configuration (frequencies, bands)
@@ -62,6 +64,7 @@ If the script is absent or fails, fall back to the grep recipes in
 - UE version: <version>
 
 ### Timeline
+(multi-UE: replace the per-UE lines with UEs seen / reached REGISTERED / final-state breakdown)
 - <time>  Started
 - <time>  [UE 0001] 5GMM-REGISTERED CM-CONNECTED
 - <time>  Handover (cell 00 → 01)     ← if any

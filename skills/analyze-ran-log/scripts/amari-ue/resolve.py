@@ -31,7 +31,7 @@ from pathlib import Path
 import ue_log_summary  # reuse resolve_ue_log() / is_ue_log_head()
 
 PRIMARY = "ue.log"
-ARTIFACTS = ("ue.log", "stdout.log", "amarisoft_ue.cfg")
+ARTIFACTS = ("ue.log", "stdout.log", "amarisoft_ue.cfg", "metrics.json")
 # UE component directory names that can appear under a test_gnb[...] dir.
 COMPONENT_GLOBS = ("amarisoft-ue-*",)
 

@@ -53,11 +53,7 @@ Key columns:
 - `retx`: DL retransmission count. Non-zero → HARQ errors.
 - `rxfail`: DL receive failures.
 - `txok`/`brate`: DL good TB count / bitrate.
-- `#its`: HARQ iterations (min/avg/max). `1/1.0/1` = always 1 attempt (ideal).
+- `#its`: DL LDPC decoder iterations per TB (min/avg/max); a high average means
+  marginal DL SINR (`ldpc_max_its` caps it, default 5).
 - UL `retx`: UL retransmissions.
 - UL `brate`: UL bitrate.
-
-## Diagnosing failures
-
-For the investigation checklist (and failure markers), see
-`../troubleshooting/data-session.md`.

@@ -10,12 +10,8 @@ concatenation, no duplicate-key overrides) — what you read is what applied.
 The simulator does not echo an effective config into `ue.log` the way the gNB
 does; this file *is* the source of truth for what the UE was told to do.
 
-### Reading shortcut
-
-```bash
-ls -lh amarisoft_ue.cfg
-wc -l amarisoft_ue.cfg        # ~100–165 lines, safe to read in full
-```
+Size: about 100–200 lines, but load tests with one `ue_list` entry per IMSI
+reach 50k lines; `wc -l` first and use § Quick checks on a large one.
 
 ## Top-level structure
 
@@ -111,6 +107,7 @@ from UE start) and an `event`. This is the script behind the lifecycle you see i
 | `event` | Extra fields | Meaning |
 |---|---|---|
 | `power_on` / `power_off` | — | UE attach / detach |
+| `deregister` | — | NAS deregistration, UE stays powered |
 | `quit` | — | simulator exit |
 | `cbr_send` / `cbr_recv` | `dst_addr`, `payload_len`, `bit_rate`, `end_time` | constant-bit-rate UL/DL traffic window |
 | `ping` | `dst_addr`, `payload_len`, `delay`, `end_time` | periodic ping |

@@ -16,9 +16,10 @@ Usage:
   - a UE log file directly (ue.log, ue0.log, ...)
   - Run directory containing ue.log (e.g. 2026-05-18_18-17-34/)
   - Component directory amarisoft-ue-N/ (finds latest timestamp subdirectory)
-  - Retina test directory test_gnb[...] (finds latest amarisoft-ue-N/ subdir)
+  - Retina test directory test_gnb[...] (finds the latest run subdirectory across amarisoft-ue-N/)
 """
 
+import argparse
 import itertools
 import json
 import re
@@ -65,8 +66,8 @@ def resolve_ue_log(path_str: str) -> Path:
     if (p / PRIMARY).is_file():
         return p / PRIMARY
 
-    # Lexicographic order of the YYYY-MM-DD_HH-MM-SS run subdirs is time order.
-    candidates = sorted(f for f in p.rglob(PRIMARY) if f.is_file())
+    # Run dir names (YYYY-MM-DD_HH-MM-SS) sort in time order; the full path would rank components first.
+    candidates = sorted((f for f in p.rglob(PRIMARY) if f.is_file()), key=lambda f: (f.parent.name, str(f)))
     if candidates:
         return candidates[-1]
 
@@ -697,12 +698,11 @@ def summarize(path_str: str):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 2:
-        print(f"Usage: {sys.argv[0]} <ue.log | run-dir | component-dir | test-dir>",
-              file=sys.stderr)
-        sys.exit(1)
+    ap = argparse.ArgumentParser(description="Summarize an Amarisoft UE run")
+    ap.add_argument("path", help="UE log file, run dir, amarisoft-ue-N/ dir or test_gnb[...] dir")
+    args = ap.parse_args()
     try:
-        summarize(sys.argv[1])
+        summarize(args.path)
     except FileNotFoundError as e:
         print(f"Error: {e}", file=sys.stderr)
         sys.exit(1)

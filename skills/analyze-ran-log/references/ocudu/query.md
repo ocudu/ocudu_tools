@@ -40,7 +40,8 @@ print it), `0x4601`, or `17921` (decimal, as F1AP pcaps hold it). Exception:
 `correlate_run.py --ue` takes a protocol UE id as the pcap holds it, an RNTI only as
 `0x4601` or decimal `17921`; a bare `4601` is decimal there. `--after`/`--before` take a time of day
 (`13:35:40.5`), a date, or a date and time joined by `T` or a space, compared to
-the same precision.
+the same precision. The schedtrace scripts compare in UTC; `gnb.log` prints host
+local time, so shift log times by the host's UTC offset before passing them.
 
 `--layer` is an **exact** tag match, not a substring — pass a tag that really
 appears in the log. There is **no `F1AP` tag**, and F1AP/E1AP PDUs are logged by
@@ -80,7 +81,7 @@ here — copy them verbatim, the pipe must **not** be backslash-escaped:
 ```bash
 --pattern "NGSetupResponse|NGSetupFailure"              # NGAP connect to AMF
 --pattern "Built in|\] Stopping\.\.\."                 # run duration
---level "E|W|C"                                         # errors and warnings
+--level "E|W"                                           # errors and warnings
 ```
 
 Otherwise use targeted grep with the canonical recipes in
@@ -108,8 +109,8 @@ Without `--rows` it prints count/min/mean/max per field, with `--rows` the match
 rows with their log line numbers. The layer listing ends with the count and kinds
 of the METRICS lines of no known layer, e.g. `CU-CP NGAP metrics`; grep those.
 When the log has no `[METRICS]` lines, parse
-`metrics.json` with python instead; never `cat` it whole. The summary script
-already does the common rollups of it.
+`metrics.json` with python (`conventions.md`); the summary script already does
+the common rollups of it.
 
 **Scheduler collisions** — for "does the scheduler allocate overlapping resources",
 search the scheduler event traces (`schedtrace_cell<N>.bin`, written when the

@@ -14,19 +14,18 @@ One streaming pass (handles `.txt` and `.zip`) emitting:
 - **Random access** — Initiated / Complete / Error / Cancelled counts, completion
   rate, and the breakdown of error `Result` reasons.
 - **Connection / registration** — CONNECTION / DISCONNECTION / CONNECTION FAILED /
-  REGISTRATION / DEREGISTRATION / PDU-session-modification IND tallies.
+  REGISTRATION / DEREGISTRATION IND tallies, plus LOWER LAYER FAILURE /
+  PDU-session-modification / PLMN LOSS IND when non-zero.
 - **Mobility** — Handover Complete and Re-establishment Started / Dropped / Error
   counts.
 - **Throughput / BLER** — GETSTATS dump count, per-UE and COMBINED record counts,
   and per kind the peak DL/UL average throughput (bits/s) and max DL/UL SCH BLER
   across all dumps. COMBINED values sum all UEs.
-- **Errors / warnings** — failed command responses, TMAE warnings, RLC max-retx.
+- **Errors / warnings** — failed command responses, MTE `RETURN CODE` != 0,
+  TMAE warnings, RLC max-retx.
 - **Anomalies** — RA errors, CONNECTION FAILED, LOWER LAYER FAILURE,
-  Re-establishment Dropped / Error, RLC max-retx, non-`0x00` responses, each with
-  its UE Ids.
-
-If the script is unavailable, fall back to the grep recipes in
-`reference/log-format.md`.
+  Re-establishment Dropped / Error and PLMN LOSS, each with its UE Ids; RLC
+  max-retx, non-`0x00` responses and MTE `RETURN CODE` != 0 as counts only.
 
 ## summary block
 

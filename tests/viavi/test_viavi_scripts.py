@@ -118,6 +118,20 @@ class ViaviScriptsTest(unittest.TestCase):
         self.assertIn("! 1 NR LOWER LAYER FAILURE IND [UE Ids: 1]", out)
         self.assertIn("Duration    : 42m36s", out)
 
+    def test_summary_plmn_loss(self):
+        plmn = "15/01/26 00:00:07:000 I: CMPI MTE 0 NR PLMN LOSS IND:UE Id:1\n"
+        out = self.summary(write_txt(self.dir, text=COMMAND_LOG + plmn))
+        self.assertIn("PLMN LOSS IND         : 1", out)
+        self.assertIn("! 1 NR PLMN LOSS IND [UE Ids: 1]", out)
+
+    def test_summary_mte_return_code(self):
+        rc = ("15/01/26 00:00:07:000 C: FORW 0x00 Ok MTE ACTIVATE CNF: RETURN CODE:0 \n"
+              "15/01/26 00:00:08:000 I: CMPI MTE 0 MTS SCENARIO COMPLETE IND: RETURN CODE:3\n")
+        out = self.summary(write_txt(self.dir, text=COMMAND_LOG + rc))
+        self.assertIn("MTE RETURN CODE != 0 : 1", out)
+        self.assertIn("I: CMPI MTE 0 MTS SCENARIO COMPLETE IND: RETURN CODE:3", out)
+        self.assertIn("! 1 MTE RETURN CODE != 0", out)
+
     def test_zip_read_in_place(self):
         out = self.summary(write_zip(self.dir))
         self.assertIn("(read from .zip)", out)

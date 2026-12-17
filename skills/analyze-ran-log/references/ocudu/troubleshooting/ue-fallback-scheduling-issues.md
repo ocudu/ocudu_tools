@@ -1,4 +1,4 @@
-# Procedure: UE starvation in fallback mode
+# Troubleshooting: UE starvation in fallback mode
 
 Use this when UEs enter fallback (post-RACH, pre-RRC-config) and their
 SRB0/SRB1/ConRes traffic drains too slowly or not at all — regardless of the

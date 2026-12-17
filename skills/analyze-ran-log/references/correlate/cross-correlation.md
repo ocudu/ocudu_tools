@@ -18,7 +18,7 @@ joining sources.
 ## Clocks: establish the offset per run — don't assume a shared wall-clock
 
 - **Same process ⇒ Δ≈0 by construction.** One process emits `gnb.log` and its
-  `gnb_*.pcap`, so they share a clock. Verified: gNB `NGSetupRequest` at
+  pcaps (naming: `../pcap/reference/pcap-format.md`), so they share a clock. Verified: gNB `NGSetupRequest` at
   `14:27:17.801593` = first NGAP frame epoch `1777472837.801640` (same instant).
 - **ZMQ / co-located runs ⇒ UE and gNB share a clock too.** A ZMQ (simulated-RF)
   setup almost always runs the Amarisoft UE and the OCUDU gNB on one host, so
@@ -37,7 +37,7 @@ joining sources.
 - **So: prefer the clock-independent key `(SFN.slot, RNTI)` + RNTI/TC-RNTI chains
   (below).** Before any wall-clock compare against an off-host source, measure Δ
   from one uniquely-matched event (RNTI/TC-RNTI, NGAP setup); don't assume 0.
-  Helper: `python3 ${CLAUDE_SKILL_DIR}/scripts/correlate/align_clocks.py <run-dir>`.
+  Helper: `align_clocks.py` (`overview.md` § clock / slot alignment).
 - **Display-TZ trap:** `capinfos`/`tshark` print frames in the host's local TZ (a
   CEST host shows `16:27:17` for the frame above). Use raw `frame.time_epoch`;
   treat container log strings as UTC. `utils.epoch_to_utc()` does it right.
@@ -112,5 +112,5 @@ Notes and caveats:
 | `resolve.py` | Components, artifacts, testbed map, clock anchors (the `correlate` resolver) |
 | `align_clocks.py` | Verify the same-process log↔pcap relationship (sanity/display-TZ guard, not an offset measurement; on split runs the CU log and its `ngap.pcap`, `--cu` to pick one) + UE↔gNB PHY slot alignment (DU log) + `slot_rx=` availability. Does **not** check off-host sources |
 | `correlate_radio.py` | Join UE↔gNB PHY events on `(SFN.slot, RNTI)`; flag rx-ko/missing/contention; DTX vs degradation. Needs both a gNB/DU log and a UE log, else exits 1 |
-| `map_ue_ids.py` | Per-pcap UE-identifier lifecycle (f1ap/ngap/e1ap); feeds `ue-identity-map.md` |
+| `map_ue_ids.py` | One pcap's UE-id changes and releases in frame order (f1ap/ngap/e1ap), with `old_du_f1ap` of reestablishments; for a UE's ids use `ue_table.py` |
 | `ue_table.py` | One row per UE context, or per UE trace (`--traces`), of a run: F1AP pcap joined with the gNB log and the NGAP/E1AP pcaps (rnti, du_ue, cu_ue, F1AP, NGAP and E1AP ids, lifetime) |

@@ -173,6 +173,18 @@ class UeLogSummaryTest(unittest.TestCase):
         res = run("resolve.py", str(self.root / "test_gnb[b]" / "amarisoft-ue-1"), "--json")
         self.assertNotIn("components", json.loads(res.stdout))
 
+    def test_latest_run_wins_across_components(self):
+        self.make_run("test_gnb[a]/amarisoft-ue-2/2026-09-29_21-00-00")
+        newest = self.make_run("test_gnb[a]/amarisoft-ue-10/2026-09-29_22-00-00")
+        res = run("resolve.py", str(self.root / "test_gnb[a]"), "--json")
+        self.assertEqual(json.loads(res.stdout)["run_dir"], str(newest.parent))
+
+    def test_metrics_json_is_inventoried(self):
+        ue = self.make_run("run")
+        (ue.parent / "metrics.json").write_text("")
+        res = run("resolve.py", str(ue.parent), "--json")
+        self.assertIn("metrics.json", json.loads(res.stdout)["present"])
+
 
 if __name__ == "__main__":
     unittest.main()

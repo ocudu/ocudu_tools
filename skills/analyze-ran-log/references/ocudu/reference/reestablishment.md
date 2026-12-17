@@ -24,7 +24,7 @@ previous c-rnti and pci so the gNB can locate the old UE context.
 
 If the gNB cannot find the old UE context (e.g. it timed out, or different
 gNB ID), it falls back to a full RRC Setup:
-- `RRC reject` or `RRC setup` instead of `RRC reestablishment` at step 6.
+- `CCCH DL rrcReject` or `CCCH DL rrcSetup` instead of `DCCH DL rrcReestablishment` at step 6.
 - In `cu_cp.rrc.force_reestablishment_fallback: true` mode, the gNB always
   falls back.
 

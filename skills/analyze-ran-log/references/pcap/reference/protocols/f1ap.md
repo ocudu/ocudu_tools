@@ -40,7 +40,7 @@ The procedure-code table and F1Removal (26) are in the common semantics doc.
 ## Identifier fields (tshark)
 
 - `f1ap.GNB_DU_UE_F1AP_ID` — DU-assigned, present from InitialULRRCMessageTransfer.
-- `f1ap.GNB_CU_UE_F1AP_ID` — CU-assigned, present once UEContextSetupRequest sent.
+- `f1ap.GNB_CU_UE_F1AP_ID` — CU-assigned, present from the first DLRRCMessageTransfer.
 - `f1ap.C_RNTI` — present in InitialULRRCMessageTransfer.
 - See `../cross-pcap-correlation.md` for joining to NGAP / E1AP, and
   `../../../common/identifiers.md` for the identifier model (scope, HO stability).

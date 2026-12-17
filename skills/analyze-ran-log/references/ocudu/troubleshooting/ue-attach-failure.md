@@ -61,12 +61,6 @@ ever emitted:
 
 ## Multi-UE specifics
 
-In `multiue.attach_dettach.baseline` the gNB processes UEs in batches. The
-`[SCHED] [W] UE creation (ue=N): latency1=...` and
-`[MAC] [W] MAC UE creation (ue=N): ...` warnings are **expected diagnostic
-output**, not real warnings — they report per-UE creation latency for
-performance tracking.
-
 When `Initial Context Setup OK : K/N` shows K < N, the gap is the most
 useful single signal. Find which UEs missed it, one `<setup ts> ue=N` line per
 RRCSetupComplete (RRC, info or debug) whose CU-CP `ue=N` got another

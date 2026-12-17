@@ -9,8 +9,8 @@
 - Approximate timestamp window (epoch).
 
 Run `overview.md`'s `pcap_overview.py` if it hasn't run for this input, to
-establish the activity baseline. Treat the anomalies it flags as primary leads:
-Failures, Rejects, unbalanced setup/release counts.
+establish the activity baseline. Treat a non-zero `failures` as a primary lead;
+count a setup/release pair with `extract_proc_codes.py`, since `--top` hides it.
 
 ## symptom → playbook
 

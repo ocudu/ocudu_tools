@@ -9,7 +9,7 @@ A single run directory typically contains:
 |---|---|
 | `gnb.log` | Per-layer protocol trace (CONFIG echo + RRC/NGAP/F1AP/E1AP/MAC/PHY/SCHED/PDCP/GTPU/...) |
 | `stdout.log` | Console: banner, cell config, AMF connection, metrics table, shutdown lines |
-| `ocudu_gnb.yml` | YAML config the binary was started with (multi-document — sections are concatenated) |
+| `ocudu_gnb.yml` | YAML config the binary was started with (concatenated templates, later keys win) |
 | `metrics.json` | Per-period JSON metrics (a single JSON array of records) |
 | `ps_info_gnb.txt` | Process CPU/memory snapshot (rarely needed) |
 | `*.pcap` | Optional protocol captures — analyze with the `pcap` type (`references/pcap/`) |
@@ -38,26 +38,19 @@ Debugging is symptom-first, so the docs split by role:
 The `investigate.md` § symptom → playbook dispatch table maps each symptom
 to the doc to load.
 
-## Deeper knowledge — the OCUDU source docs
-
-These `reference/` docs cover the **log-observable** layer. The code-side layer
-beneath it — architecture, threading, why a metric is computed or a procedure
-sequenced the way it is — lives in the **OCUDU source tree**. When the docs here
-don't go deep enough, escalate to it: `source-code.md` says when to reach for it,
-where to find it (in-project → elsewhere under `$HOME` → public repo, with the
-permission model), and how to read it (subsystem READMEs, match the build,
-read-only).
+When these docs don't explain a behaviour, escalate to the OCUDU source:
+`source-code.md`.
 
 ## Resolve & scope
 
-The dispatcher runs `scripts/ocudu/resolve.py`, which accepts a `gnb.log`
-file, a run directory, an `ocudu-gnb-N-M/` component dir, or a Retina
-`test_gnb[...]` dir, and resolves to the latest run directory holding a
-`gnb.log`. It prints the resolved run dir, the analysis artifacts present
-(`gnb.log`, `stdout.log`, `ocudu_gnb.yml`, `metrics.json`), and a `verdict:`
-line; it exits non-zero (`BAIL`) if no `gnb.log` is found or it is empty. **Bail
-if the verdict is not OK.** (gNB logs are plain text — there is nothing to
-validate beyond presence, so this is resolution + inventory, not a preflight.)
+The dispatcher runs `scripts/ocudu/resolve.py`, which accepts an app log
+(`gnb.log`, `du.log`, `cu.log`, `cu_cp.log`, `cu_up.log`), a run directory, an
+`ocudu-*` component dir, or a Retina `test_gnb[...]` dir, and resolves to the
+latest run directory holding an app log. It prints the resolved run dir, the
+artifacts present (the log, `stdout*.log` or `<app>.stdout`, `metrics.json`,
+`ocudu_*.yml` or `<app>-config.yml`), and a `verdict:` line; it exits non-zero
+(`BAIL`) if no app log is found or it is empty. **Bail if the verdict is not
+OK.**
 
 **Scope** — when a `test_gnb[...]` dir holds more than one OCUDU app component
 (e.g. `ocudu-gnb-1-1` + `ocudu-gnb-1-2`, or a CU/DU split), `resolve.py` reports

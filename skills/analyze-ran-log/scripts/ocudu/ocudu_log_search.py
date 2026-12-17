@@ -26,8 +26,8 @@ Options:
                         DU-MNG, METRICS, GNB, CONFIG, ALL). Case-insensitive,
                         matches the bracketed layer tag exactly (stripped of
                         padding spaces).
-  --level <REGEX>       Filter by level (D, I, W, E, C). Multiple via regex,
-                        e.g. "E|C|W".
+  --level <REGEX>       Filter by level (D, I, W, E). Multiple via regex,
+                        e.g. "E|W".
   --ue <N>              Filter by `ue=N` token in the message.
   --rnti <RNTI>         Filter by `rnti=0x..` / `c-rnti=0x..` tokens. Any form:
                         4601 (hex), 0x4601, or 17921 (decimal, as pcaps hold it).
@@ -54,15 +54,15 @@ Examples:
   # NGAP procedures for ue=0
   python3 ocudu_log_search.py gnb.log --layer NGAP --ue 0
 
-  # Count handovers
-  python3 ocudu_log_search.py gnb.log --pattern "reconfigurationWithSync \\{" --count
+  # Count intra-CU handovers completed (target side, info level)
+  python3 ocudu_log_search.py gnb.log --layer CU-CP --pattern 'Handover Target Routine" finished' --count
 
   # PHY CRC failures in a window (partial timestamp form OK)
   python3 ocudu_log_search.py gnb.log --layer PHY --pattern "crc=KO" \\
       --after 18:18:30.000 --before 18:18:31.000
 
   # Errors and warnings across the run
-  python3 ocudu_log_search.py gnb.log --level "E|C|W"
+  python3 ocudu_log_search.py gnb.log --level "E|W"
 """
 
 from __future__ import annotations

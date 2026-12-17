@@ -14,7 +14,6 @@ see `../reference/reestablishment.md`.
 |---|---|
 | `CCCH DL rrcReject` after a reestablishment request | gNB refused to reestablish (max ue, mismatched IDs) |
 | `CCCH DL rrcSetup` after a reestablishment request | Fallback to full setup — UE context was lost |
-| `Reestablishment failed` log line (if present in the build) | Internal failure |
 | No `rrcReestablishmentComplete` after `rrcReestablishment` | UE didn't ACK — likely radio gone; also check fallback scheduling of the DCCH grant → `ue-fallback-scheduling-issues.md` |
 
 ## Investigation checklist

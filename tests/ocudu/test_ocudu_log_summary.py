@@ -185,6 +185,23 @@ class OcuduLogSummaryTest(unittest.TestCase):
         self.assertIn("Scheduler UE ue=0 pci=1 rnti=0x4601 metrics: dl_mcs=27", out)
         self.assertNotIn("Stopped the executor", out)
 
+    def test_stdout_and_config_named_outside_retina(self):
+        (self.log.parent / "gnb.stdout").write_text("--== OCUDU gNB (commit 1234567) ==--\n")
+        (self.log.parent / "gnb-config.yml").write_text("gnb_id: 77\n")
+        out = self.summary(QUIET_LOG)
+        self.assertIn("Config file   : gnb-config.yml", out)
+        self.assertIn("gnb_id        : 77", out)
+        self.assertIn("stdout banner   : 1234567", out)
+
+    def test_last_metrics_row_is_of_the_scheduler(self):
+        log = QUIET_LOG.replace(
+            "2026-07-06T17:14:12.000000",
+            "2026-07-06T17:14:11.600000 [METRICS ] OFH sector#0 metrics: pci=1 rx_total=0\n2026-07-06T17:14:12.000000")
+        out = self.summary(log)
+        self.assertIn("Metrics rows in gnb.log : 2", out)
+        self.assertIn("Scheduler UE ue=0 pci=1 rnti=0x4601 metrics: dl_mcs=27", out)
+        self.assertNotIn("OFH sector#0", out)
+
 
 if __name__ == "__main__":
     unittest.main()

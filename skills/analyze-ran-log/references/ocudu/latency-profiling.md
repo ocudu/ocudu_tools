@@ -46,13 +46,12 @@ Key properties:
   (`TRANSITIONS`) for stages that race — e.g. MAC UL/DL context creation is
   measured from MAC start, and the commit from `max(UL, DL)`.
 
-Reading the output: a flat, low-variance stage (small mean≈p99 gap) points at a
-fixed timer; a large mean-vs-p50 gap points at burst/queue contention. Compare
-branches/builds on mean + tail to see which phase dominates.
+Reading the output: § Reading the shapes. Compare branches/builds on mean + tail
+to see which phase dominates.
 
-Extending it: add an entry to the `PROCEDURES` registry of
-`parsers.log.procedures` (procedure name → ordered
-`(stage_key, exact_label)` list) and, for racing stages, a `TRANSITIONS` entry.
+Extending it: the stage registry (`PROCEDURES`, `TRANSITIONS`) is in
+`parsers.log.procedures` of the ocudu_tools repo (`tools/parsers/`), outside this
+skill. Propose the change to the user rather than editing it.
 
 ## Attributing UE-lifecycle latency
 

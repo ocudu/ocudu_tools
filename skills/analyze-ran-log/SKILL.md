@@ -15,7 +15,7 @@ description: >
   does OCUDU log a handover").
 version: 0.3.0
 user-invocable: true
-allowed-tools: Bash(python3 *analyze-ran-log/scripts*), Bash(python3 -m zipfile *), Bash(LC_ALL=C grep:*), Bash(git log:*), Bash(git show:*), Bash(git diff:*), Bash(git status:*), Bash(git rev-parse:*), Bash(git worktree:*), Bash(curl:*), Bash(glab:*), Bash(ls:*), Bash(grep:*), Bash(find:*), Bash(file:*), Bash(stat:*), Bash(wc:*), Bash(head:*), Bash(tail:*), Bash(sed:*), Bash(sort:*), Bash(uniq:*), Bash(awk:*), Bash(comm:*), Bash(capinfos:*), Bash(tshark:*), Bash(realpath:*), Bash(sha256sum:*), Bash(cat:*), Skill, Edit, Write
+allowed-tools: Bash(python3 *analyze-ran-log/scripts*), Bash(python3 -m zipfile *), Bash(python3 -m unittest *), Bash(mkdir:*), Bash(LC_ALL=C grep:*), Bash(grep:*), Bash(git log:*), Bash(git show:*), Bash(git diff:*), Bash(git status:*), Bash(git rev-parse:*), Bash(glab api *jobs/*), Bash(curl -fsSL:*), Bash(ls:*), Bash(file:*), Bash(stat:*), Bash(wc:*), Bash(head:*), Bash(tail:*), Bash(sed -n:*), Bash(sort:*), Bash(uniq:*), Bash(comm:*), Bash(capinfos:*), Bash(tshark:*), Bash(realpath:*), Bash(sha256sum:*), Bash(cat:*), Skill, AskUserQuestion, Edit(**/analyze-ran-log/**), Write(**/analyze-ran-log/**)
 ---
 
 # Analyze a RAN log / capture / run
@@ -52,8 +52,8 @@ the task needs; single-artifact work rarely needs a sibling type's subtree.
     "did the UE's PRACH reach the gNB").
   - `references/mode-investigate.md` — why something failed.
 
-  They compose: an overview can turn into an investigation without re-running
-  the scripts whose output is already cached.
+  They compose: an overview can turn into an investigation that reuses the
+  script output already in context or spilled to the cache dir.
 - **No artifact, a knowledge question:** answer "what should happen" from
   `references/common/`, and "how does it look here" from the matching type's
   `reference/`. Vocabulary overlaps across types (`crc=KO` on the gNB vs
@@ -80,8 +80,9 @@ A Retina `test_gnb[...]` directory typically contains:
 | (the same dirs) | `*.pcap` (`ngap`/`f1ap`/`e1ap`/`mac`/`rlc`) | `pcap` |
 | `amarisoft-ue-*` | `ue.log`, `stdout.log`, `amarisoft_ue.cfg` | `amari-ue` |
 | VIAVI tester output | `*_Command_Log*.txt`/`.zip` | `viavi` |
-| `amarisoft-mme-*` / `amarisoft-5gc-*` | `mme/<ts>/`: `mme.log`, `amarisoft_mme.cfg` | no type yet; grep it |
-| (top level) | `testbed.json`, `test.html`, `agent-log-*.log` | read directly |
+| `amarisoft-mme-*` / `amarisoft-5gc-*` | `<ts>/` or `mme/<ts>/`: `mme.log`, `stdout_mme.log`, `amarisoft_mme.cfg` | no type yet; grep it |
+| (each component dir) | `agent-log-*.log`: Retina agent, SUT lifecycle | read directly |
+| (top level) | `testbed.json`, `test.html` | read directly |
 
 ## Other sources
 
@@ -105,8 +106,13 @@ A Retina `test_gnb[...]` directory typically contains:
   Running them from this skill needs no permission prompt.
 - Session cache dir: `${CLAUDE_CODE_TMPDIR:-/tmp}/claude-skills-${CLAUDE_CODE_SESSION_ID}/`,
   with a type prefix on each file (`pcap-`, `ocudu-`, `amari-`, `viavi-`,
-  `correlate-`). Scripts create it lazily. Post-filter an existing output
-  instead of re-running the script on the same input.
+  `correlate-`). The `pcap` and `correlate` scripts cache their extractions
+  there; the other scripts print to stdout only, so spill their output there
+  yourself when it is large. Post-filter an existing output instead of
+  re-running the script on the same input.
+- Commands under `references/` start with the skill-directory variable, which
+  the shell does not define: replace it with the directory of the resolve
+  command above.
 - Clocks: same-process logs and pcaps (and ZMQ/co-located UE↔gNB) share one
   clock; off-host sources (VIAVI tester, remote 5GC, a UE sim on another box)
   may be offset. Measure the offset per run before comparing wall-clocks, and
@@ -119,5 +125,6 @@ A Retina `test_gnb[...]` directory typically contains:
 
 When a session surfaces a generalisable learning or a wrong/stale doc or
 script, or the user asks to "reorganize <type> knowledge" / "reorganize the
-mode playbooks", load `references/self-maintenance.md`. Edit only this skill's
-own trees, and never `git add`/`commit`/`push`: the user reviews the diff.
+mode playbooks", load `references/self-maintenance.md`. It sets which files
+such an edit may touch; leave every edit as a working-tree diff for the user
+to review. Edits to the OCUDU source follow `references/ocudu/source-code.md`.

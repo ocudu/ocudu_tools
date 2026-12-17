@@ -11,7 +11,7 @@ at step 11 is usually benign, see `../reference/ue-release.md`.
 
 | Marker | Meaning |
 |---|---|
-| Release triggered by gNB inactivity (`Inactivity timer expired`) | Normal in idle tests — UE was attached but didn't generate traffic for `cu_cp.inactivity_timer` seconds |
+| Release triggered by gNB inactivity (`[CU-CP] [D] ue=N: Releasing UE due to inactivity notification`, debug only) | Normal in idle tests — UE was attached but didn't generate traffic for `cu_cp.inactivity_timer` seconds |
 | `BearerContextReleaseComplete` missing | CU-UP didn't ack — process stuck (check `[CU-UP   ]` lines) |
 | `"UE Removal Routine" finished successfully` missing despite step 1 happening | Release got stuck mid-flow; CU-CP context leak — check warnings for F1/E1 timeouts |
 | `RRC container not ACKed within a time window of 120msec` | Benign in simulator runs (the UE may have already detached); becomes a concern on real radios if persistent |

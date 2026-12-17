@@ -34,8 +34,8 @@ Emits, in one pass:
   configured planes or its loggers, nor for RRC when CU-CP logs at info and no UE was created. Initial Context Setups
   are compared with the UEs of an RRC setup, and not without RRC or CU-CP lines.
 - Scheduler metrics: from `metrics.json` when present (peak DL/UL bitrate per UE, max latency, late HARQs, failed
-  PDCCH/UCI allocations, error indications, Msg3 outcomes, events), else the count and last of the METRICS
-  rows, without the leveled lines of the metrics workers.
+  PDCCH/UCI allocations, error indications, Msg3 outcomes, events), else the count of the METRICS rows and the
+  last scheduler one, without the leveled lines of the metrics workers.
 - Anomalies: abnormal exit (no closing `(END)` line), NG setup failure or no response, reestablishments, incomplete
   Initial Context Setups, high CRC failures, Msg3 failures, failure events (RLF, RRC setup timeout, ConRes timeout,
   ...: count and first of each type), error and warning line totals with the count and first line of the 5 loggers
@@ -52,7 +52,7 @@ overviews.
 
 ## stdout quick-scan
 
-`stdout.log` is short for single-UE runs — read it in full to capture:
+Read `stdout.log` within the size rule of `conventions.md`, to capture:
 
 - gNB version banner (`OCUDU gNB (commit ...)`).
 - Per-cell freq config lines.
@@ -60,9 +60,6 @@ overviews.
 - `==== gNB started ===` (start marker) presence.
 - Final `Stopping...` / `Logfile stored in ...` / `RLC PCAP stored in ...` lines
   (absence ⇒ abnormal exit).
-
-For multi-UE runs `stdout.log` reprints the metrics table many times — use
-`head -n 50` + `tail -n 30` instead of `cat`.
 
 ## summary block
 
@@ -84,8 +81,7 @@ For multi-UE runs `stdout.log` reprints the metrics table many times — use
 ### Timeline
 - <time>  gNB started (AMF connected)
 - <time>  ue=0 c-rnti=0x4601 created  (Initial Context Setup → DRB up)
-- <time>  Handover ue=0 cell pci=1 → pci=2     ← if any
-- <time>  ue=0 released (cause from NGAP UEContextReleaseCommand)
+- <time>  ue=0 released
 - <time>  gNB stopped (clean)
 
 ### Procedures

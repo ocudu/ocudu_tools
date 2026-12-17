@@ -32,14 +32,16 @@ in the same directory.
     ngap.pcap       # NGAP PDUs (gNB–AMF)
 ```
 
+The scripts also take a prefixed name, `<prefix>_<proto>.pcap` or
+`<prefix>-<proto>.pcap` (e.g. `gnb_ngap.pcap`). In a split run each component
+directory holds its own pcaps; a protocol missing from a Retina run subdir is
+looked for in its component directory (e.g. the `f1ap.pcap` of a split DU).
+
 Not every test produces all five. Single-UE attach tests sometimes write only
 `rlc.pcap`; multi-UE and handover tests typically write all five.
 
-## Timestamps
-
-All pcaps share a wall-clock epoch reference (microsecond precision; libpcap
-classic format). To align events across the 5 files, use `frame.time_epoch`
-directly — see `cross-pcap-correlation.md`.
+Timestamps: `frame.time_epoch`, UTC, µs; aligning across pcaps:
+`cross-pcap-correlation.md`.
 
 ## Dissection
 

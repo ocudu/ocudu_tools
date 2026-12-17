@@ -6,7 +6,7 @@
 """Compact overview of an OCUDU pcap or run directory.
 
 For each pcap: packet count, duration, first/last epoch, distinct UE IDs,
-top procedure codes (or PDU types for MAC/RLC), and count of Failure/Reject
+top procedure codes (NGAP/F1AP/E1AP), and count of unsuccessfulOutcome
 PDUs.
 
 Usage:

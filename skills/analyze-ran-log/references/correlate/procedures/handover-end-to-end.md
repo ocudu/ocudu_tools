@@ -10,7 +10,7 @@ the target cell.
 | Step | UE log | gNB log | pcap | Join key |
 |---|---|---|---|---|
 | HO decision | — | `[CU-CP] Trigger ... handover` (info level) | — | CU `ue=` |
-| HO command | `[RRC]` reconfiguration received | `[RRC] DCCH DL rrcReconfiguration` whose body has `reconfigurationWithSync` | `f1ap` UEContextModificationRequest | CU `ue=` ↔ `du_ue` (map_ue_ids) |
+| HO command | `[RRC]` reconfiguration received | `[RRC] DCCH DL rrcReconfiguration` whose body has `reconfigurationWithSync` | `f1ap` UEContextModificationRequest | `du_f1ap`/`cu_f1ap` (`ue_table.py --traces`) |
 | Target RACH | `[PHY] UL <ueid> <newCC> <tc-rnti> <slot> PRACH:` (CC switches to target) | `[PHY] [<slot>] PRACH:` on target pci → `[SCHED] prach(... tc-rnti=0xT2)` on target | — | wall-clock occasion → **tc-rnti T2** |
 | Target Msg3/recfg | `[PHY] UL ... <T2> PUSCH` then reconfigurationComplete | `[RRC] DCCH UL rrcReconfigurationComplete` (target cell) | `f1ap` UEContextModificationResponse | **(SFN.slot, T2)** exact |
 | Inter-gNB only | — | `[NGAP] HandoverRequired/HandoverCommand` | `ngap` Handover* | `ran_ue` ↔ `amf_ue` |
@@ -37,10 +37,9 @@ from `gnb.log`. In that case:
 # UE side: did the UE switch cells and RACH on the target?
 #   delegate to amari-ue (CC change, PRACH on target)
 # gNB side: HO command + target scheduling
-#   delegate to ocudu; if RRC at warning, read the F1AP pcap Info column directly
-#   (map_ue_ids.py only prints on an ID change, and the HO UEContextModification
-#   reuses the same DU/CU UE IDs, so it would show nothing):
-tshark -r f1ap.pcap -Y f1ap -T fields -e frame.number -e _ws.col.Info | grep -Ei "ContextModification|Handover|Reconfig"
+#   delegate to ocudu; if RRC at warning, read the F1AP pcap: the UE's messages through
+#   its handovers, with the RRC message of each (rrcReconfiguration on UEContextModification):
+python3 ${CLAUDE_SKILL_DIR}/scripts/pcap/f1ap_messages.py f1ap.pcap --rnti <source C-RNTI>
 # Radio on the target cell for the new C-RNTI:
 python3 ${CLAUDE_SKILL_DIR}/scripts/correlate/correlate_radio.py <run-dir> --kind pusch --rnti 0x<T2>
 ```

@@ -1,21 +1,9 @@
-# Procedure: Abnormal exit
+# Troubleshooting: Abnormal exit
 
-A healthy OCUDU gNB log ends with the file sink's closing line:
-
-```
-[GNB     ] [I] Stopping...
-[GNB     ] [I] Closing PCAP files...                (info only)
-[GNB     ] [I] PCAP files successfully closed.      (info only)
-[ALL     ] [I] Stopping workers...                  (ALL logger at info only)
-[ALL     ] [I] Workers stopped successfully.        (ALL logger at info only)
-[METRICS ] [I] Stopped the executor metrics backend worker
-(END)
-```
-
-`Stopping...` is always logged; the lines marked info only are absent at
-warning, so their absence is no symptom. When the summary script reports
-`Clean shutdown: no`, the log has no `(END)` (nor, for older builds without it,
-`Workers stopped successfully` or `PCAP files successfully closed`).
+A clean exit ends with `(END)`; the shutdown lines before it and which are
+info-only: `../reference/log-format.md` § End of file. `Clean shutdown: no` in
+the summary means the log has no `(END)` (older builds: no `Workers stopped
+successfully` or `PCAP files successfully closed`).
 
 ## Likely modes
 

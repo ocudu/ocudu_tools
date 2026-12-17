@@ -13,7 +13,7 @@ test_gnb[<params>]/
 │   ├── agent-log-*.log      # Retina agent log (SUT lifecycle, SIGTERM/SIGKILL)
 │   └── YYYY-MM-DD_HH-MM-SS/  # the run subdir (occasionally artifacts are flat)
 │       ├── gnb.log  stdout.log  ocudu_gnb.yml  metrics.json  ps_info_gnb.txt
-│       └── rlc.pcap  ngap.pcap  f1ap.pcap  e1ap.pcap  mac.pcap   # whichever enabled
+│       └── rlc.pcap  ngap.pcap  f1ap.pcap  e1ap.pcap  mac.pcap   # whichever enabled; names: ../pcap/reference/pcap-format.md
 ├── amarisoft-ue-1/ … amarisoft-ue-N/
 │   └── YYYY-MM-DD_HH-MM-SS/ {ue.log, stdout.log, amarisoft_ue.cfg, metrics.json}
 └── amarisoft-mme-1/          # (older runs: amarisoft-5gc-1[-1]/YYYY-MM-DD_HH-MM-SS/)

@@ -39,12 +39,14 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/correlate/correlate_radio.py <run-dir> --kin
 
 Read the status of the slots leading into the failure:
 
-| `correlate_radio` status | Meaning | Implication |
+| `correlate_radio` status | Meaning | Verdict |
 |---|---|---|
-| `rx-ok` then stops | UE stopped transmitting cleanly | UE went idle / released elsewhere |
-| `rx-ko/ue-silent` (gNB `crc=KO sinr=inf`, no UE TX) | **DTX** — UE sent nothing | UE-side: lost DL (no grant decoded), or UE RLF first |
-| `rx-ko/ue-tx` (gNB `crc=KO`, UE DID transmit) | gNB couldn't decode a real TX | gNB-side decode / channel / ZMQ-sample misalignment — NOT a UE DTX |
-| `gnb-missing` (UE TX, no gNB event) | gNB PHY never saw the grant/transmission | scheduling / RU / fronthaul |
+| `rx-ok`, then no more UE TX | UE stopped transmitting cleanly (went idle / released elsewhere) | `clean-stop` |
+| `rx-ko/ue-silent` (gNB `crc=KO sinr=inf`, no UE TX) | UE sent nothing: lost DL (no grant decoded), or UE RLF first | `DTX` |
+| `rx-ko/ue-tx` (gNB `crc=KO`, UE did transmit), sinr falling | real TX lost on a degrading channel | `channel-degradation` |
+| `rx-ko/ue-tx`, sinr steady | gNB could not decode a real TX: decode / ZMQ-sample misalignment | `gNB-decode-miss` |
+| `rx-ko/ue-missing` (gNB `crc=KO`, finite sinr, no UE TX matched) | suspect the join first (ref-date, truncated `ue.log`); if it holds, the UE sent nothing | `DTX` |
+| `gnb-missing` (UE TX, no gNB event) | gNB PHY never saw the transmission: scheduling / RU / fronthaul | `gNB-decode-miss` |
 
 This `rx-ko/ue-tx` vs `rx-ko/ue-silent` split is the key cross-source verdict.
 
@@ -61,10 +63,10 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/correlate/correlate_radio.py <run-dir> --kin
 
 ## Step 4 — reestablishment outcome
 
-If the UE reestablished, follow `handover-end-to-end.md` (reestablishment is the
-failure tail of a HO) and `ue-identity-map.md` to track whether the gNB reused
-the UE context (direct RLF: CU `ue=` stable, new C-RNTI) or created a new one
-(post-HO T304 expiry).
+If the UE reestablished, use `ue_table.py <run-dir> --where rnti=<old RNTI> --traces`
+to see whether the gNB kept the UE (context transferred: same `ran_ngap`/`amf_ngap`,
+new `cu_ue` and C-RNTI, one trace) or the UE fell back to a new attach (a new
+trace). After a HO, also follow `handover-end-to-end.md`.
 
 ## What to report
 
@@ -72,8 +74,7 @@ Fill the playbook's Diagnosis block — don't invent a second
 format. This trace supplies its **What failed** and **Key evidence** content:
 
 - the failure window as `rnti 0x<RNTI>, slots <a>..<b>, ~<ts>`;
-- the UL verdict (`DTX` | `gNB-decode-miss` | `channel-degradation` |
-  `clean-stop`) taken from the `correlate_radio` status table above, with the rows,
+- the UL verdict from the Verdict column of the status table above, with the rows,
   the sinr trend, and whether a UE TX was present as its evidence;
 - whether anything was scheduled toward the UE on DL (PDCCH/PDSCH present,
   `ss_id` anomaly);

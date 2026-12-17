@@ -1,46 +1,52 @@
 # Registration procedure
 
-UE-log observation surface. For diagnosing a *failed* registration, see
-`../troubleshooting/registration.md`.
+UE-log observation surface. The artifact-agnostic attach ladder is
+`../../common/procedures/ue-attach.md`. For diagnosing a *failed* registration,
+see `../troubleshooting/registration.md`.
+
+Needs `all.level` info or debug in `log_options`; at `warn` (Retina) none of
+these records are logged.
 
 ## Expected sequence (single UE, initial attach)
 
 ```
-[PROD]  SIM-Event: power_on
-[NAS]   UE New state : 5GMM-NULL CM-IDLE
-[PHY]   DL - 00 - PSS: n_id_cell=N         ← cell search
-[RRC]   DL <sfn> 00 BCCH-BCH-NR: MIB       ← MIB decoded
-[RRC]   DL <sfn> 00 BCCH-NR: SIB1          ← SIB1 decoded
+[NAS]   -  0001 New state : 5GMM-NULL   CM-IDLE
+[PROD]  -  - SIM-Event: power_on
+[PHY]   DL - 00 - - PSS: n_id_cell=N              ← cell search
+[RRC]   DL f000 00 BCCH-BCH-NR: MIB
+[RRC]   DL f000 00 BCCH-NR: SIB1
    ↓ (stdout: "Cell 0: SIB found")
-[PHY]   UL - 00 - PRACH: ...               ← random access
-[RRC]   DL - 00 - CCCH-NR: RRC setup       ← network accepts
-[NAS]   0001 New state : 5GMM-REGISTERED-INITIATED CM-IDLE   ← started
+[RRC]   DL 0001 00 BCCH-NR: SIB1
+[NAS]   UL 0001 5GMM: Registration request
+[NAS]   -  0001 New state : 5GMM-REGISTERED-INITIATED   CM-IDLE
 [RRC]   UL 0001 00 CCCH-NR: RRC setup request
+[PHY]   UL 0001 00 - 32.19 PRACH: ...            ← random access (may repeat)
 [RRC]   DL 0001 00 CCCH-NR: RRC setup
+[NAS]   -  0001 New state : 5GMM-REGISTERED-INITIATED   CM-CONNECTED
 [RRC]   UL 0001 00 DCCH-NR: RRC setup complete
-[NAS]   0001 New state : 5GMM-REGISTERED-INITIATED CM-CONNECTED
+[NAS]   DL 0001 5GMM: Authentication request / UL Authentication response
+[NAS]   DL 0001 5GMM: Security mode command / UL Security mode complete
 [RRC]   DL 0001 00 DCCH-NR: Security mode command
 [RRC]   UL 0001 00 DCCH-NR: Security mode complete
-[RRC]   DL 0001 00 DCCH-NR: RRC reconfiguration   ← bearer setup
-[RRC]   UL 0001 00 DCCH-NR: RRC reconfiguration complete
-[NAS]   0001 New state : 5GMM-REGISTERED CM-CONNECTED        ← attached!
+[RRC]   DL 0001 00 DCCH-NR: UE capability enquiry / UL UE capability information
+[NAS]   DL 0001 5GMM: Registration accept
+[NAS]   -  0001 New state : 5GMM-REGISTERED   CM-CONNECTED   ← attached
+[NAS]   UL 0001 5GMM: Registration complete
 ```
 
-## Expected sequence (deregistration / power off)
+NAS messages travel inside RRC `DL/UL information transfer` records. The PDU
+session (`RRC reconfiguration`) follows: `data-session.md`.
+
+## Expected sequence (deregistration)
 
 ```
-[PROD]  SIM-Event: power_off
-[NAS]   0001 New state : 5GMM-DEREGISTERED-INITIATED CM-CONNECTED
-# (optional) network-initiated RRC release on DCCH-NR DL may follow — NOT seen in
-# the OCUDU baseline fixtures, where deregistration is NAS-only.
-[NAS]   0001 New state : 5GMM-DEREGISTERED CM-CONNECTED
-[NAS]   0001 New state : 5GMM-NULL CM-CONNECTED
-[NAS]   0001 New state : 5GMM-NULL CM-IDLE
-[PROD]  SIM-Event: quit
+[PROD]  -  - SIM-Event: deregister          ← or power_off
+[NAS]   -  0001 New state : 5GMM-DEREGISTERED-INITIATED   CM-CONNECTED
+[NAS]   UL 0001 5GMM: Deregistration request
+[RRC]   DL 0001 00 DCCH-NR: RRC release
+[NAS]   DL 0001 5GMM: Deregistration accept
+[NAS]   -  0001 New state : 5GMM-DEREGISTERED   CM-CONNECTED
+[NAS]   -  0001 New state : 5GMM-NULL   CM-IDLE
+[PROD]  -  - SIM-Event: quit
 # Ended on ...
 ```
-
-## Diagnosing failures
-
-For the investigation checklist (and failure markers), see
-`../troubleshooting/registration.md`.

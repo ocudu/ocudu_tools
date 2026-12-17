@@ -18,11 +18,11 @@ sequence** this walks against, see `../reference/pdu-session-setup.md`.
 
 ```bash
 # NGAP PDU-session procedures for one UE
-# (29 = PDUSessionResourceSetup, verified; 28 = ResourceNotify, 30 = ResourceRelease — standard)
+# (29 = PDUSessionResourceSetup, 28 = PDUSessionResourceRelease, 30 = PDUSessionResourceNotify)
 tshark -r ngap.pcap \
     -Y '(ngap.procedureCode == 29 || ngap.procedureCode == 30 || ngap.procedureCode == 28) && ngap.RAN_UE_NGAP_ID == <N>'
 
-# E1AP bearer-context lifecycle (codes 8..12 — verified against an OCUDU pcap)
+# E1AP bearer-context lifecycle (codes 8..12)
 tshark -r e1ap.pcap -Y 'e1ap.procedureCode == 8 || e1ap.procedureCode == 9 || e1ap.procedureCode == 10 || e1ap.procedureCode == 11 || e1ap.procedureCode == 12'
 
 # Unified timeline around the request

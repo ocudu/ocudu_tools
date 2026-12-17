@@ -22,7 +22,7 @@ but the NGAP exchange or the F1AP UE-context setup never completes. For the
 ```bash
 # NGAP registration-relevant procedures, one UE
 # (15 = InitialUEMessage, 14 = InitialContextSetup, 46 = UplinkNASTransport,
-#  4 = DownlinkNASTransport — all verified against OCUDU ngap.pcap)
+#  4 = DownlinkNASTransport)
 tshark -r ngap.pcap \
     -Y 'ngap.RAN_UE_NGAP_ID == <N> && (ngap.procedureCode == 15 || ngap.procedureCode == 14 || ngap.procedureCode == 46 || ngap.procedureCode == 4)'
 
@@ -35,8 +35,8 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/pcap/f1ap_messages.py <f1ap.pcap> | grep rrc
 # The NGAP messages of one UE; --ue matches the id in every protocol, so keep one protocol per id
 python3 ${CLAUDE_SKILL_DIR}/scripts/pcap/correlate_run.py <run-dir> --protocols ngap --ue <ran-ngap-id>
 
-# Its F1AP ids and C-RNTI, for the F1AP and MAC messages of the same UE: ue_table.py --where ran_ngap=<id>, see
-# correlate/ue-identity-map.md
+# Its F1AP ids and C-RNTI, for the F1AP and MAC messages of the same UE (see ../../correlate/ue-identity-map.md)
+python3 ${CLAUDE_SKILL_DIR}/scripts/correlate/ue_table.py <run-dir> --where ran_ngap=<id>
 python3 ${CLAUDE_SKILL_DIR}/scripts/pcap/correlate_run.py <run-dir> --protocols f1ap --ue <du-f1ap-id>
 ```
 

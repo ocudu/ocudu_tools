@@ -14,6 +14,7 @@ imports (e.g. resolve.py importing ocudu_log_summary):
     ----------  --------------------------------------  ----------------------------
     pcap        *.pcap/*.pcapng, or a dir of them       scripts/pcap/resolve.py
     ocudu       gnb.log / OCUDU component or run        scripts/ocudu/resolve.py
+                schedtrace *.bin                        none without an app log beside it
     amari-ue    ue.log / Amarisoft UE component/run     scripts/amari-ue/resolve.py
     viavi       *_Command_Log*.txt/.zip (or a dir)      scripts/viavi/resolve.py
     correlate   a run dir spanning ≥2 RAN components     scripts/correlate/resolve.py
@@ -22,8 +23,9 @@ The kind line and a `-> read references/<type>/` pointer are printed first, then
 the delegate's own output (inventory/validation + its `verdict:` line). The exit
 code is the delegate's. A whole `test_gnb[...]` run that spans several RAN
 application components (gNB + UE + 5GC) resolves to `correlate` for cross-artifact
-work; a single artifact or single-component dir resolves to its own type. Pass
-`--type` to force a kind.
+work; a single artifact or single-component dir resolves to its own type, and a
+sidecar file (config, metrics.json, stdout) to the type of the app log beside it.
+Pass `--type` to force a kind.
 
 Usage:
     resolve.py <artifact-or-dir> [--type pcap|ocudu|amari-ue|viavi|correlate] [passthrough args...]
@@ -42,6 +44,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR / "_lib"))
 
 from parsers.pcap.run import COMPONENT_DIR_RE, RUN_SUBDIR_RE  # noqa: E402
+from parsers.schedtrace import MAGIC as SCHEDTRACE_MAGIC  # noqa: E402
 
 # kind -> (subdir, script) it delegates to.
 DELEGATE = {
@@ -99,6 +102,15 @@ def _looks_viavi_file(path: Path) -> bool:
     return bool(VIAVI_SIGNATURE.search(head))
 
 
+def _is_schedtrace(path: Path) -> bool:
+    """True if `path` starts with the schedtrace magic."""
+    try:
+        with open(path, "rb") as fh:
+            return fh.read(len(SCHEDTRACE_MAGIC)) == SCHEDTRACE_MAGIC
+    except OSError:
+        return False
+
+
 def _has_viavi_under(root: Path) -> bool:
     """True if a *Command_Log*.{txt,zip} exists at or below `root`."""
     for suf in VIAVI_SUFFIXES:
@@ -127,6 +139,13 @@ def classify(path: Path) -> tuple[str | None, str]:
             return "ocudu", f"{path.name} is an OCUDU app log"
         if _looks_viavi_file(path):
             return "viavi", f"{path.name} is a VIAVI command log"
+        if _is_schedtrace(path):
+            return "ocudu", f"{path.name} is an OCUDU schedtrace"
+        # A sidecar (config, metrics.json, stdout) stands for the run of the app log beside it.
+        if any((path.parent / n).is_file() for n in GNB_LOGS):
+            return "ocudu", f"{path.name} sits beside an OCUDU app log"
+        if (path.parent / UE_LOG).is_file():
+            return "amari-ue", f"{path.name} sits beside ue.log"
         return None, f"unrecognized file: {path.name}"
 
     if not path.is_dir():
@@ -185,6 +204,9 @@ def classify(path: Path) -> tuple[str | None, str]:
 
 def main(argv: list[str]) -> int:
     args = argv[1:]
+    if "-h" in args or "--help" in args:
+        print(__doc__.strip())
+        return 0
     forced: str | None = None
     if "--type" in args:
         i = args.index("--type")
@@ -224,6 +246,11 @@ def main(argv: list[str]) -> int:
     print(f"-> conventions: references/{kind}/conventions.md")
     print()
     sys.stdout.flush()  # ensure the headline precedes the delegate's output when piped
+
+    if kind == "ocudu" and _is_schedtrace(target) and not any((target.parent / n).is_file() for n in GNB_LOGS):
+        print(f"no app log beside it: pass {target.name} to scripts/ocudu/schedtrace_*.py")
+        print("verdict: OK")
+        return 0
 
     subdir, script = DELEGATE[kind]
     delegate = SCRIPT_DIR / subdir / script

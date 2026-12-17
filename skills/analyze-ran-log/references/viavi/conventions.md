@@ -15,18 +15,9 @@ control/observation channel for an OCUDU test, not an OCUDU app log. See
 
 ## Subtree layout
 
-- **`troubleshooting/`** — failure playbooks: per-procedure (random-access,
-  ue-attach) plus the throughput diagnostic (`throughput.md`). Start here from a
-  symptom; each per-procedure doc cites its expected-sequence `reference/` doc.
-- **`reference/`** — lazily-loaded knowledge: the format ref (`log-format.md`) and
-  the expected-sequence / vocabulary procedure refs (sequence + vocabulary
-  **only**; failure content lives in the paired `troubleshooting/` doc). Note
-  `throughput.md` is a diagnostic with no `reference/` sibling.
-- top level — the entry point (`conventions.md`) and the three activity slots
-  (`overview.md`, `query.md`, `investigate.md`) that the mode playbooks pull from.
-
-The `investigate.md` § symptom → playbook dispatch table maps each symptom
-to the `troubleshooting/` doc to load.
+`troubleshooting/` holds the failure playbooks (random-access, ue-attach,
+radio-link, throughput); `investigate.md` § symptom → playbook picks one.
+random-access and ue-attach pair with an expected-sequence doc in `reference/`.
 
 ## Resolve & scope
 
@@ -37,7 +28,7 @@ It confirms the file is non-empty and readable (a broken `.zip` bails) and
 carries the VIAVI signature (`RSET` / `C: RSET 0x00 Ok` / `I: CMPI`, or for a
 log cut before the RSET `I: TMAE 0x` / `C: PORT|CONNECT|ABOT 0x`, in the first
 lines), then prints the path, format, size, and
-a `verdict:` line. **Bail if the verdict is not OK.**
+a `verdict:` line.
 
 **Scope** — a single command log already aggregates *all* simulated UEs (often
 100+). Scope queries by `UE Id` early; the per-UE
@@ -45,8 +36,7 @@ cross-product over a multi-hour run is large.
 
 ## Efficiency rules (viavi)
 
-- Size: hundreds of thousands of lines (observed: 655k lines / 55 MB) — never read
-  it into context.
+- Size: up to hundreds of thousands of lines (655k lines / 55 MB seen).
 - The file has **CRLF** endings and some **non-UTF-8 bytes** — always grep with
   `LC_ALL=C grep -a`; the helper scripts already strip CR and use
   `errors="replace"`.

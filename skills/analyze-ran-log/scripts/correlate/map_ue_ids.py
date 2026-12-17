@@ -13,7 +13,7 @@ printing one line per mapping update or release:
 
 Release lines are suffixed with [released].
 
-For F1AP: tracks du_ue, cu_ue, c_rnti (printed in hex).
+For F1AP: tracks du_f1ap, cu_f1ap, c_rnti (printed in hex), and old_du_f1ap on a reestablishment.
 For NGAP: tracks ran_ue, amf_ue.
 For E1AP: tracks cu_cp_ue, cu_up_ue.
 
@@ -53,8 +53,8 @@ def _stage_for_tshark(pcap_file):
 # (label, tshark_field, output_as_hex)
 _ID_FIELDS = {
     'f1ap': [
-        ('du_ue',   'f1ap.GNB_DU_UE_F1AP_ID', False),
-        ('cu_ue',   'f1ap.GNB_CU_UE_F1AP_ID', False),
+        ('du_f1ap',   'f1ap.GNB_DU_UE_F1AP_ID', False),
+        ('cu_f1ap',   'f1ap.GNB_CU_UE_F1AP_ID', False),
         ('c_rnti',  'f1ap.C_RNTI',             True),
     ],
     'ngap': [
@@ -215,18 +215,18 @@ def main():
         id_cols = cols[3:]
 
         pkt_ids = {}
-        # old_du_ue is ephemeral: shown on the line where it appears but not stored.
+        # old_du_f1ap is ephemeral: shown on the line where it appears but not stored.
         # It comes from id-oldgNB-DU-UE-F1AP-ID (IE 47), which tshark returns as the
         # second comma-separated value of f1ap.GNB_DU_UE_F1AP_ID when present.
-        old_du_ue = None
+        old_du_f1ap = None
         for i, (label, _, as_hex) in enumerate(fields_cfg):
             raw = id_cols[i] if i < len(id_cols) else ''
-            if label == 'du_ue':
+            if label == 'du_f1ap':
                 vals = _parse_all_vals(raw, as_hex)
                 if vals:
-                    pkt_ids['du_ue'] = vals[0]
+                    pkt_ids['du_f1ap'] = vals[0]
                 if len(vals) >= 2:
-                    old_du_ue = vals[1]
+                    old_du_f1ap = vals[1]
             else:
                 val = _parse_val(raw, as_hex)
                 if val is not None:
@@ -257,8 +257,8 @@ def main():
                 if l not in rec:
                     continue
                 parts.append(f'{l}={rec[l]}')
-                if l == 'du_ue' and old_du_ue is not None:
-                    parts.append(f'old_du_ue={old_du_ue}')
+                if l == 'du_f1ap' and old_du_f1ap is not None:
+                    parts.append(f'old_du_f1ap={old_du_f1ap}')
             print(f'{frame_num}, {timestamp}, {name}, {", ".join(parts)}')
 
 

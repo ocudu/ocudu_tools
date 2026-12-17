@@ -32,18 +32,9 @@ same UE.
 
 ## Counting
 
-```bash
-python3 ${CLAUDE_SKILL_DIR}/scripts/viavi/viavi_log_summary.py <log>   # RA section
-# or by hand:
-for k in Initiated Complete Error Cancelled; do \
-  echo -n "$k "; LC_ALL=C grep -ac "Random Access $k" "$log"; done
-```
+The summary script's Random Access section; by hand: `log-format.md` § Key grep
+recipes.
 
 Initiated vs Complete vs Error do **not** reconcile to a single arithmetic
 identity across the run — a UE can be Initiated in one window and Complete/Error
 in another, and an attempt may be Cancelled. Read them as rates, not a balance.
-
-## Diagnosing failures
-
-For failure markers, causes, and the RA-error investigation checklist, see
-`../troubleshooting/random-access.md`.

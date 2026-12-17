@@ -5,6 +5,10 @@ The UE failed to attach. For the expected attach / deregistration sequences, see
 
 ## Investigation checklist
 
+First check `log_options` in `amarisoft_ue.cfg`: at `all.level=warn` (Retina)
+`ue.log` holds no PHY/RRC/NAS info records, so the greps below return nothing.
+Use the `metrics.json` counters (summary script) and the gNB side instead.
+
 When the UE fails to attach, work through this checklist in order. In multi-UE
 runs all UEs share one `ue.log`, so filter by the (hex) UE ID — e.g.
 `grep " 0001 " ue.log` — to isolate one UE's sequence.
@@ -60,7 +64,3 @@ grep "# Ended on" ue.log
 ```
 
 - Missing `# Ended on` → abnormal exit (crash or forced kill).
-
-## Cross-references
-
-- ../reference/registration.md — the expected sequence this walks against.

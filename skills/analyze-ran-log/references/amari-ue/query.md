@@ -22,7 +22,7 @@ Use the search script first when it fits:
 
 ```bash
 python3 ${CLAUDE_SKILL_DIR}/scripts/amari-ue/ue_log_search.py <ue.log> \
-  [--layer <NAS|RRC|PHY|MAC|PROD>] \
+  [--layer <NAS|RRC|PHY|MAC|RLC|PDCP|PROD|TRX>] \
   [--ue <ue_id>] \
   [--cell <cell_id>] \
   [--after <HH:MM:SS[.fff]>] \
@@ -38,7 +38,7 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/amari-ue/ue_log_search.py <ue.log> \
 | "When did UE attach?" | `--layer NAS --pattern "5GMM-REGISTERED\s+CM-CONNECTED"` (unanchored, `REGISTERED` also matches `5GMM-DEREGISTERED`) |
 | "All PRACH attempts" | `--layer PHY --pattern "PRACH:"` |
 | "What cells did the UE see?" | `--layer PHY --pattern "PSS:"` |
-| "What was the final NAS state?" | `--layer NAS` then tail |
+| "What was the final NAS state?" | single UE: the summary's `Final NAS state`; per UE: `--ue <id> --pattern "New state" --after <late HH:MM:SS>` (output keeps the first blocks up to `--max-lines`, so plain `tail` misses the end of a long log) |
 | "Did the UE reestablish?" | `--layer RRC --pattern "RRC reestablishment request"` |
 | "How many PRACH / RRC setups / registrations?" | `metrics.json` last `stats` record, `counters.messages` (the summary prints them); `ue.log` counts need `all.level` info |
 | "What band/BW was used?" | read `amarisoft_ue.cfg` (fields: `reference/config-format.md`) or `grep "^RF" stdout.log` |
@@ -46,14 +46,6 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/amari-ue/ue_log_search.py <ue.log> \
 `--pattern` is a case-insensitive regex. `--after` is on the day of the first
 log line unless over 12 h behind it (then the next day); `--before` likewise
 against `--after`, or the first line. So a window across midnight works.
-
-Regex alternation can't be written inside a markdown table cell, so these live
-here — copy them verbatim, the pipe must **not** be backslash-escaped:
-
-```bash
-grep -aE "CBR_RECV|CBR_SEND" stdout.log     # packet loss / throughput
-grep -aE "^# (Started|Ended)" ue.log        # run duration
-```
 
 Otherwise use targeted grep with the canonical recipes in
 `reference/log-format.md` § Key grep recipes. Cap with `| head -n 200`; if larger,

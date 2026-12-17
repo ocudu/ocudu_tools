@@ -113,8 +113,9 @@ def has_cu_cp(app: str | None, planes: list[str], loggers: list[str]) -> bool | 
 
 
 def stdout_log_of(run_dir: Path, log: Path) -> Path:
-    """The console log of the component of a log, e.g. stdout_du.log for du.log, else stdout.log, else the only one."""
-    for name in (f"stdout_{log.stem}.log", "stdout.log"):
+    """The console log of the component of a log, e.g. stdout_du.log or du.stdout for du.log, else stdout.log, else the
+    only one."""
+    for name in (f"stdout_{log.stem}.log", f"{log.stem}.stdout", "stdout.log"):
         if (run_dir / name).is_file():
             return run_dir / name
     found = sorted(run_dir.glob("stdout*.log"))
@@ -123,7 +124,7 @@ def stdout_log_of(run_dir: Path, log: Path) -> Path:
 
 def parse_gnb_log(gnb_log: Path, planes: list[str] = ()) -> dict:
     """The summary.LogSummary of a log, with the procedure loggers expected but without info or debug lines
-    (silent_loggers), metrics_rows and last_metrics of METRICS rows only, rrc_setups, the RRCSetupComplete messages,
+    (silent_loggers), metrics_rows of METRICS rows only, last_metrics the last scheduler one of them, rrc_setups, the RRCSetupComplete messages,
     ics_of_setups, the Initial Context Setups of the UEs of those, and ics_before_log, those of UEs without one in the
     log. planes are the configured ones, which tell whether the process has a CU-CP when the log has no banner, e.g. a
     rotated one.
@@ -141,7 +142,8 @@ def parse_gnb_log(gnb_log: Path, planes: list[str] = ()) -> dict:
                 verbose.add(m.group(1))
             if m := _METRICS_ROW_RE.search(raw, 0, _HEADER_LEN):
                 rows["metrics_rows"] += 1
-                rows["last_metrics"] = raw[m.end() :].rstrip("\r\n")
+                if raw.startswith("Scheduler ", m.end()):
+                    rows["last_metrics"] = raw[m.end() :].rstrip("\r\n")
             elif "rrcSetupComplete" in raw and (m := _RRC_SETUP_COMPLETE_RE.search(raw)):
                 rows["rrc_setups"] += 1
                 pending.add(m.group(1))
@@ -233,7 +235,7 @@ def summarize(path_str: str) -> None:
     # Config name tracks the role (ocudu_gnb.yml / ocudu_du.yml / ocudu_cu_cp.yml …).
     cfg_path = run_dir / "ocudu_gnb.yml"
     if not cfg_path.is_file():
-        cfg_path = next(iter(sorted(run_dir.glob(CONFIG_GLOB))), cfg_path)
+        cfg_path = next(iter(sorted(run_dir.glob(CONFIG_GLOB))), run_dir / f"{gnb_log.stem}-config.yml")
     metrics_path = run_dir / "metrics.json"
 
     print(f"Run directory : {run_dir}")
@@ -408,7 +410,7 @@ def summarize(path_str: str) -> None:
         print("=== Scheduler Metrics (from [METRICS] log) ===")
         print(f"  Metrics rows in gnb.log : {log['metrics_rows']}")
         if log["last_metrics"]:
-            print(f"  Last row:")
+            print(f"  Last scheduler row:")
             print(f"    {log['last_metrics'][:200]}")
         print()
 

@@ -19,20 +19,9 @@ RRC counts are 0 or undercounted, and the `metrics.json` counters (`prach`,
 
 ## Subtree layout
 
-Debugging is symptom-first, so the docs split by role:
-
-- **`troubleshooting/`** — per-procedure failure playbooks (failure markers /
-  investigation checklist) for registration, data-session, handover. Start here
-  from a symptom; each cites the expected-sequence `reference/` doc.
-- **`reference/`** — lazily-loaded knowledge: format refs (`log-format.md`,
-  `config-format.md`) and the expected-sequence procedure refs (sequence +
-  vocabulary **only**; failure content lives in the paired `troubleshooting/`
-  doc).
-- top level — the entry point (`conventions.md`) and the three activity slots
-  (`overview.md`, `query.md`, `investigate.md`) that the mode playbooks pull from.
-
-The `investigate.md` § symptom → playbook dispatch table maps each symptom
-to the `troubleshooting/` doc to load.
+`troubleshooting/` holds per-procedure failure playbooks (registration,
+data-session, handover), each paired with its expected-sequence doc in
+`reference/`; `investigate.md` § symptom → playbook picks one.
 
 ## Resolve & scope
 
@@ -41,10 +30,10 @@ The dispatcher runs `scripts/amari-ue/resolve.py`, which accepts a UE log file
 an `amarisoft-ue-N/` component dir, or a Retina `test_gnb[...]` dir; a directory
 resolves to the `ue.log` of the latest run directory under it. It prints the
 resolved run dir, the analysis artifacts present (the UE log, `stdout.log`,
-`amarisoft_ue.cfg`), the **simulated UE count**, and a `verdict:` line; it exits
+`amarisoft_ue.cfg`, `metrics.json`), the **simulated UE count**, and a `verdict:` line; it exits
 non-zero (`BAIL`) if no UE log is found, it is empty, or its first lines are not
-a UE log (`#` header or `HH:MM:SS.mmm[uuu] [LAYER]` records). **Bail if the verdict
-is not OK.** A directory with only `ue0.log`-style names bails; pass the file.
+a UE log (`#` header or `HH:MM:SS.mmm[uuu] [LAYER]` records). A directory with
+only `ue0.log`-style names bails; pass the file.
 
 **UE count**: sum `ue_count` across every group in `amarisoft_ue.cfg` (one cfg
 can hold many imsi/ue_count blocks — e.g. 500 IMSIs at `ue_count: 1` = 500 UEs).
@@ -58,7 +47,9 @@ resolved to; scope explicitly to the UE you mean before going further.
 
 ## Efficiency rules (amari-ue)
 
-- Size: `ue.log` can exceed 100k lines — never read it into context.
-- `stdout.log` is short (30–100 lines) — safe to read in full.
-- `amarisoft_ue.cfg` is short (100–150 lines) — safe to read in full.
+- `ue.log` can exceed 100k lines.
+- `stdout.log` and `amarisoft_ue.cfg` are about 100–200 lines in single-UE and
+  small multi-UE runs, but load tests reach 400k-line stdout and 50k-line cfgs.
+  `wc -l` them first; read in full only under ~300 lines, otherwise use the
+  summary script and greps (`config-format.md` § Quick checks).
 - Scope by the 4-char hex UE ID when `ue_count > 1`.

@@ -54,9 +54,6 @@ Caveats:
     is correlated loosely by wall-clock occasion (see --kind prach), not joined
     on (slot,rnti).
 
-This folds in the old ue_rlf_trace.py DTX-vs-degradation classification, now
-cross-checked against the UE side.
-
 Usage:
     python3 correlate_radio.py <test-or-run-dir> [--gnb PATH] [--ue PATH]
         [--kind pusch|pucch|pdsch|pdcch|prach] [--rnti 4601|0x4601|17921]

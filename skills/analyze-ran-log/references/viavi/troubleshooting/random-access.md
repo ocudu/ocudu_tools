@@ -3,13 +3,13 @@
 Failure playbook for clustered RA errors. For the RA line shapes and counting
 (the expected-sequence / vocabulary view), see `../reference/random-access.md`.
 
-## Failure markers & causes
+## Failure markers
 
 | `Result:` reason | Likely cause |
 |---|---|
 | `Max_Preambles_Exceeded` | UE sent all preambles without a RAR — no/late Msg2 from the gNB, weak UL, or PRACH config mismatch |
 
-When RA errors cluster, check:
+## Investigation checklist
 
 1. **Trigger mix** — `Handover` vs `Connection Establish` errors point at different
    subsystems (mobility config vs initial access).
@@ -21,7 +21,3 @@ When RA errors cluster, check:
 4. **Network side** — RA is a two-sided procedure; confirm against the **OCUDU
    gNB log** (PRACH detection, RAR/Msg2 scheduling) and the **MAC pcap**. The
    VIAVI log only shows the tester's view.
-
-## Cross-references
-
-- ../reference/random-access.md

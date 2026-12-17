@@ -1,5 +1,8 @@
 # Procedure: UE attach (VIAVI)
 
+VIAVI-log observation surface. The artifact-agnostic ladder is
+`../../common/procedures/ue-attach.md`.
+
 How a simulated UE comes up in the VIAVI log: random access → RRC connection →
 5GMM registration → PDU session. All events are `I: CMPI` lines keyed by
 `UE Id:<N>` (decimal). See `log-format.md` § CMPI events for the exact line shapes.
@@ -27,8 +30,3 @@ Trace one UE end to end:
 ```bash
 python3 ${CLAUDE_SKILL_DIR}/scripts/viavi/viavi_log_search.py <log> --ue N
 ```
-
-## Diagnosing failures
-
-For failure markers and the investigation checklist, see
-`../troubleshooting/ue-attach.md`.

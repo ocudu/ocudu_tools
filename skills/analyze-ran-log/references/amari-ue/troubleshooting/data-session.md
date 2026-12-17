@@ -6,6 +6,10 @@ PDU-session sequence and traffic-stats interpretation, see
 
 ## Investigation checklist
 
+First check `log_options` in `amarisoft_ue.cfg`: at `all.level=warn` (Retina)
+`ue.log` holds no PHY/RRC/NAS info records, so the greps below return nothing.
+Use the `metrics.json` counters (summary script) and the gNB side instead.
+
 ### UE attached but zero throughput
 
 1. Confirm PDU session was established (reconfiguration without reconfigurationWithSync):
@@ -46,9 +50,10 @@ PDU-session sequence and traffic-stats interpretation, see
    grep -n "crc=FAIL" ue.log | wc -l
    ```
 
-4. Check HARQ iteration count in stdout stats:
-   - `#its` of `1/3.0/3` (max = 3 HARQ rounds) → severe DL channel issues.
-   - Non-zero `retx` column → UL HARQ retransmissions.
+4. Check the stdout stats table:
+   - DL `retx` / `rxfail` non-zero → DL HARQ retransmissions / decode failures.
+   - UL `retx` non-zero → UL HARQ retransmissions.
+   - `#its` average near its max (LDPC decoder iterations) → marginal DL SINR.
 
 ### Ping test: high RTT or loss
 
@@ -59,7 +64,3 @@ grep -n "SIM-Event: ping" ue.log
 
 Ping stats are not shown in stdout.log (CBR stats only). Check gNB/5GC side
 for ICMP round-trip measurements.
-
-## Cross-references
-
-- ../reference/data-session.md — the expected sequence this walks against.

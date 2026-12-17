@@ -1,7 +1,7 @@
 # Query mode (playbook)
 
-Answer one specific question about the artifact(s). Stay tight; **do not** enter
-the investigation loop unless asked.
+Answer one specific question about the artifact(s). Stay tight: the answer is
+the whole deliverable.
 
 Generic mechanics live here; the per-type specifics (search-script flags, the
 question→command table, which files to search) live in
@@ -49,9 +49,9 @@ confirmed the scope was right; until then it's evidence of a bad filter.
 
 ## Exit criteria
 
-Question answered or marked unanswerable. **Don't loop** — let the user drive
-what's next. If the answer itself exposes a failure worth chasing, say so in one
-sentence and offer `mode-investigate.md`; don't start investigating unprompted.
+Question answered or marked unanswerable; the user drives what's next. If the
+answer itself exposes a failure worth chasing, end with one sentence offering
+to investigate it (`mode-investigate.md`).
 
 ## Persist learnings
 

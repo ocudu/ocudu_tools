@@ -6,7 +6,7 @@
 """Per-UE NGAP identity table.
 
 Clusters NGAP rows by `RAN-UE-NGAP-ID`, attaching `AMF-UE-NGAP-ID` once the
-AMF assigns it (from InitialContextSetupRequest onwards). Infrastructure
+AMF assigns it (from its first DownlinkNASTransport). Infrastructure
 messages (NGSetup, AMFConfigurationUpdate, ...) that don't reference a UE
 are skipped.
 

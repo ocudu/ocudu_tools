@@ -42,14 +42,14 @@ on its own; cross-check the surrounding `UEContextModificationRequest` /
 ## Expected sequence — intra-CU inter-DU HO with CFRA
 
 ```
-f1ap.pcap (src DU)  UEContextModificationRequest (HO prep)     (T0)
-f1ap.pcap (tgt DU)  UEContextSetupRequest                      (T0 + tens of ms)
-f1ap.pcap (tgt DU)  UEContextSetupResponse                     (T0 + ~100 ms)
-mac.pcap (tgt)      RAR for CFRA preamble (TC-RNTI = X')       (T0 + ~100 ms)
-mac.pcap (tgt)      DL MAC PDU on RNTI = X' (RRCReconfigComplete) (T0 + ~150 ms)
-f1ap.pcap (tgt)     ULRRCMessageTransfer (RRCReconfigComplete) (T0 + ~150 ms)
-f1ap.pcap (src)     UEContextReleaseCommand                    (T0 + ~150 ms)
-f1ap.pcap (src)     UEContextReleaseComplete                   (T0 + ~200 ms)
+f1ap.pcap (src DU)  UEContextModificationRequest/Response (gNB-DU configuration query)  (T0)
+f1ap.pcap (tgt DU)  UEContextSetupRequest                                   (T0 + a few ms)
+f1ap.pcap (tgt DU)  UEContextSetupResponse                                  (C-RNTI = X')
+f1ap.pcap (src DU)  UEContextModificationRequest (RRCReconfiguration with reconfigurationWithSync)
+mac.pcap  (tgt)     RAR for the CFRA preamble
+mac.pcap  (tgt)     UL MAC PDU on RNTI = X' (RRCReconfigurationComplete)
+f1ap.pcap (tgt DU)  ULRRCMessageTransfer (RRCReconfigurationComplete)
+f1ap.pcap (src DU)  UEContextReleaseCommand / Complete
 ```
 
 ## Diagnosing failures

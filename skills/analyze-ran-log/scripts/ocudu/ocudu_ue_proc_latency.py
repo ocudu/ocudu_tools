@@ -10,7 +10,7 @@ Measures DU-MNG / MAC / SCHED / DU-F1 procedure stages for UE creation,
 Stages that a build does not log are skipped (reports only present stages). At info level, the MAC and scheduler
 procedures log only their done stage, so they have no latency; UE Create, UE Configuration and UE Delete have theirs.
 
-Usage: ocudu_ue_proc_latency.py <gnb.log|srsdu.log|run dir> [proc-filter-substr, any case]
+Usage: ocudu_ue_proc_latency.py <gnb.log|du.log|run dir> [proc-filter-substr, any case]
 """
 
 from __future__ import annotations

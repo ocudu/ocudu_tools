@@ -1,4 +1,4 @@
-# Procedure: DL / UL HARQ KOs (BLER)
+# Troubleshooting: DL / UL HARQ KOs (BLER)
 
 > Outcome vocabulary (ACK / NACK / DTX, and how detection status maps to them):
 > [`uci.md`](../reference/uci.md).
@@ -47,6 +47,23 @@ it points straight at the cause. Bucket each KO interval into attach /
 steady-state / release by lining per-UE `dl_nof_nok` / `ul_nof_nok` (the
 `[METRICS] Scheduler UE` lines or `metrics.json` intervals) up against the
 `ue_create` / `ue_rem` events (cell `event_list`, or the summary script).
+
+```bash
+# KOs per UE, then the periods of one UE with their log line numbers.
+python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/ocudu_metrics.py gnb.log --layer sched_ue \
+  --fields dl_nof_ok,dl_nof_nok,ul_nof_ok,ul_nof_nok,f0f1_invalid_harqs --by ue
+python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/ocudu_metrics.py gnb.log --layer sched_ue \
+  --fields dl_nof_nok,ul_nof_nok,f0f1_invalid_harqs,max_sr_to_pusch_delay --rows --where rnti=0x4601
+```
+
+With scheduler event traces (`schedtrace_cell<N>.bin`), list the transport blocks
+never ACKed or CRC OK, and the slot-level outcomes of one UE (`../query.md`
+§ Scheduler HARQ transactions, § Scheduler per-UE metrics):
+
+```bash
+python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/schedtrace_harq.py <trace or run dir> --failed [--rnti 0x4601]
+python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/schedtrace_ue_metrics.py <trace or run dir> --rnti 0x4601 --period 0.01
+```
 
 | Where KOs cluster | Likely cause | Where to look |
 |---|---|---|

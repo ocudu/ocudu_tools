@@ -74,6 +74,18 @@ class ResolveTest(unittest.TestCase):
         self.assertEqual((report["present"], report["missing"]),
                          (["du.log", "stdout_du.log", "metrics.json", "ocudu_du.yml"], []))
 
+    def test_stdout_and_config_named_outside_retina(self):
+        for name in ("stdout_du.log", "ocudu_du.yml"):
+            (self.run_dir / name).unlink()
+        (self.run_dir / "du.stdout").write_text("x")
+        (self.run_dir / "du-config.yml").write_text("x")
+        res = subprocess.run([sys.executable, str(SCRIPTS / "ocudu" / "resolve.py"), str(self.run_dir), "--json"],
+                             capture_output=True, text=True)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        report = json.loads(res.stdout)
+        self.assertEqual((report["present"], report["missing"]),
+                         (["du.log", "du.stdout", "metrics.json", "du-config.yml"], []))
+
 
 if __name__ == "__main__":
     unittest.main()

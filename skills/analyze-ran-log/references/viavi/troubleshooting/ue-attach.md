@@ -23,7 +23,3 @@ attach sequence, see `../reference/ue-attach.md`.
 4. If RA + connection succeeded but registration didn't, the VIAVI side did its
    job — cross-check the **OCUDU gNB log** (RRC setup, NGAP Initial UE Message)
    and the **NGAP pcap** for the network-side cause.
-
-## Cross-references
-
-- ../reference/ue-attach.md

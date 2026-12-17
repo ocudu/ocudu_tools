@@ -28,6 +28,7 @@ viavi_log_search.py scripts.
 
 from __future__ import annotations
 
+import argparse
 import io
 import itertools
 import re
@@ -161,7 +162,7 @@ CMPI_EVENTS = {
     "lower_fail": "NR LOWER LAYER FAILURE IND",
 }
 # Events whose UE Ids the anomalies list.
-OFFENDER_EVENTS = ("ra_err", "conn_fail", "lower_fail", "reest_drop", "reest_err")
+OFFENDER_EVENTS = ("ra_err", "conn_fail", "lower_fail", "reest_drop", "reest_err", "plmn_loss")
 
 UE_ID_RE = re.compile(r"UE Id:\s*(\d+)")
 RA_RESULT_RE = re.compile(r"Result:\s*([A-Za-z_]+)")
@@ -175,6 +176,8 @@ STATS_UE_RE = re.compile(r"UE ID:\s*\d+(-\d+)?\s+\(Radio Context")
 # "ORAN_RU RU1: ORAN: CU PLANE ACTIVE" or "ORAN_RU ORAN: CU PLANE ACTIVE (Ru 0 on server)".
 RU_INDEX_RE = re.compile(r"\(Ru (\d+)")
 RU_NAME_RE = re.compile(r"ORAN_RU\s+(\S+):")
+# MTE-level result inside a CMPI event or a C: FORW response: "... ACTIVATE CNF: RETURN CODE:0".
+RETURN_CODE_RE = re.compile(r"RETURN CODE:\s*(-?\d+)")
 
 
 def parse(stream) -> dict:
@@ -194,6 +197,7 @@ def parse(stream) -> dict:
         "getstats_dumps": 0,
         "cmd_fail": [],          # [(ts, cmd, code)] for C: <cmd> 0xNN != 0x00
         "tma_warn": 0,
+        "rc_fail": [],           # [(ts, payload)] whose MTE RETURN CODE != 0
         # GETSTATS aggregates across all dumps (each dump covers a UE subset, so
         # report peaks/maxima rather than one unrepresentative dump), keyed by
         # record kind: "ue" (one UE) or "combined" (a UE ID range).
@@ -226,6 +230,9 @@ def parse(stream) -> dict:
 
         # --- CMPI / control events (timestamped only) ---
         if payload is not None:
+            mrc = RETURN_CODE_RE.search(payload) if "RETURN CODE" in payload else None
+            if mrc and int(mrc.group(1)) != 0:
+                r["rc_fail"].append((ts, payload.strip()[:100]))
             if payload.startswith("I: CMPI"):
                 for key, needle in CMPI_EVENTS.items():
                     if needle in payload:
@@ -378,6 +385,8 @@ def summarize(path_str: str) -> None:
         print(f"  LOWER LAYER FAILURE IND: {ev['lower_fail']}")
     if ev["pdu_mod"]:
         print(f"  PDU SESSION MOD IND   : {ev['pdu_mod']}")
+    if ev["plmn_loss"]:
+        print(f"  PLMN LOSS IND         : {ev['plmn_loss']}")
     print()
 
     # ----- Mobility -----
@@ -413,6 +422,9 @@ def summarize(path_str: str) -> None:
     print(f"  Failed command responses (C: ... 0x!=00) : {len(r['cmd_fail'])}")
     for ts, cmd, code in r["cmd_fail"][:10]:
         print(f"     - {ts}  {cmd} {code}")
+    print(f"  MTE RETURN CODE != 0 : {len(r['rc_fail'])}")
+    for ts, what in r["rc_fail"][:10]:
+        print(f"     - {ts}  {what}")
     print(f"  TMAE warnings        : {r['tma_warn']}")
     print(f"  RLC max retransmits  : {ev['rlc_max']}")
     print()
@@ -440,8 +452,12 @@ def summarize(path_str: str) -> None:
         anomalies.append(f"{ev['reest_drop']} RRC Re-establishment Dropped" + offenders("reest_drop"))
     if ev["reest_err"]:
         anomalies.append(f"{ev['reest_err']} RRC Re-establishment Error" + offenders("reest_err"))
+    if ev["plmn_loss"]:
+        anomalies.append(f"{ev['plmn_loss']} NR PLMN LOSS IND" + offenders("plmn_loss"))
     if ev["rlc_max"]:
         anomalies.append(f"{ev['rlc_max']} RLC max-retransmission events")
+    if r["rc_fail"]:
+        anomalies.append(f"{len(r['rc_fail'])} MTE RETURN CODE != 0")
     if r["cmd_fail"]:
         anomalies.append(f"{len(r['cmd_fail'])} command responses not 0x00")
 
@@ -455,11 +471,11 @@ def summarize(path_str: str) -> None:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 2:
-        print(f"Usage: {sys.argv[0]} <command-log.txt | .zip | dir>", file=sys.stderr)
-        sys.exit(1)
+    ap = argparse.ArgumentParser(description="Summarize a VIAVI RU-simulator command log")
+    ap.add_argument("path", help="command log (.txt/.zip) or a directory holding one")
+    args = ap.parse_args()
     try:
-        summarize(sys.argv[1])
+        summarize(args.path)
     except READ_ERRORS as e:
         print(f"Error: {e}", file=sys.stderr)
         sys.exit(1)

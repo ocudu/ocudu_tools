@@ -11,16 +11,13 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/pcap/pcap_overview.py <file.pcap> --top 5
 
 Emits, per pcap:
 
-- packet count, and first/last `frame.time_epoch`
+- packet count, and first/last frame time (ISO; `--json` gives `first_epoch`/`last_epoch`)
 - distinct UE identifiers per ID-type (see `reference/protocols/general.md`)
 - top procedure codes — **NGAP/F1AP/E1AP only**; `mac` and `rlc` carry no
   procedure codes, so those pcaps report packets, time range and UE IDs only
-- count of `Failure` / `Reject` PDUs — again NGAP/F1AP/E1AP only
-
-The protocol is inferred from the **file stem**, so a pcap not named exactly
-`ngap`/`f1ap`/`e1ap`/`mac`/`rlc` (e.g. `gnb_ngap.pcap`) silently degrades to
-packets + time range. Rename or symlink it to the bare protocol name first;
-resolve already reported which dissector actually bound.
+- `failures`: count of `unsuccessfulOutcome` PDUs, NGAP/F1AP/E1AP only. RRC and
+  NAS rejects are not counted: find admission rejects with
+  `f1ap_messages.py <f1ap.pcap> | grep rrcReject`.
 
 ## run directory
 
@@ -37,8 +34,8 @@ need the per-pcap overview without the UE-ID tables.)
 ## summary block
 
 - Input path (single pcap or run directory).
-- One line per pcap: packets, time range, top procedures, failure count — **the
-  script output verbatim, don't paraphrase**. The scripts print procedures as
+- Each pcap's block (packets, time range, top procedures, failure count) —
+  **the script output verbatim, don't paraphrase**. The scripts print procedures as
   `Name(code)` (e.g. `InitialContextSetup(14)`); for any bare code not yet in the
   map, look it up in `../common/protocols/<proto>.md` § Procedures and codes
   (f1ap, e1ap, ngap — the only protocols with procedure codes).

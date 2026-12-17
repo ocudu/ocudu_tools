@@ -10,10 +10,10 @@ For the **expected SCTP + NG Setup sequence**, see `../reference/ngap-setup.md`.
 
 | Marker | Likely cause |
 |---|---|
-| `[SCTP-GW ] [E] N2: SCTP connect to <ip>:<port> failed` | AMF unreachable, wrong IP/port, firewall, AMF down |
+| `[SCTP-GW ] [W] N2: Failed to connect to <name> on [<ip>]:<port>. <cause>` (`[E]` when not retried; also on stdout) | AMF unreachable, wrong IP/port, firewall, AMF down |
 | `[NGAP    ] [I] Rx PDU: NGSetupFailure` | TAC / PLMN / slice (sst/sd) mismatch with AMF — check `cu_cp.amf.supported_tracking_areas` against AMF config |
 | No `NGSetupResponse` and SCTP connected | AMF accepted SCTP but never sent NGSetupResponse — usually a slow / wedged AMF |
-| `[CU-CP   ] [I] Trying to reconnect to AMF` | NG association dropped after a successful setup |
+| `[CU-CP   ] [I] Reconnecting to AMF in ...` / `TNL connection establishment to AMF failed. Retrying in ...` | NG association dropped after a successful setup |
 | Whole NGAP section missing despite `cu_cp.amf.addrs` set | `ngap_level: warning` silences the trace — check `ocudu_gnb.yml` |
 
 ## Investigation checklist

@@ -3,8 +3,7 @@
 Which 3GPP TS governs each protocol and procedure, so an analysis can cite the
 authoritative clause. This is a **pointer table only** — no spec text is copied
 here. For the canonical wording, invoke the **`spec-explorer`** skill with the TS
-number + clause below; it resolves them to line-numbered excerpts from the
-Release-18 corpus. Do not answer a 3GPP-behaviour question from memory.
+number + clause below; it resolves them to line-numbered excerpts.
 
 ## Protocols → TS
 

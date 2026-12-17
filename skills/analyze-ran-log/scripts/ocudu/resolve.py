@@ -39,8 +39,9 @@ from parsers.log import run  # noqa: E402
 # All five OCUDU app log names resolve as kind `ocudu` -- same format, different
 # role. Sourced from parsers.log.run so the two can't drift apart.
 OCUDU_LOG_NAMES = run.LOG_NAMES
-# Globs of the files beside the app log. Split runs name the stdout of each app, e.g. stdout_du.log.
-SIDECARS = ("stdout*.log", "metrics.json")
+# Globs of each kind of file beside the app log. Split runs name the stdout of each app, e.g. stdout_du.log; runs
+# outside Retina name them e.g. gnb.stdout and gnb-config.yml.
+SIDECARS = (("stdout*.log", "*.stdout"), ("metrics.json",), (run.CONFIG_GLOB, "*-config.yml"))
 # OCUDU app component directory names that can appear under a test_gnb[...] dir.
 COMPONENT_GLOBS = ("ocudu-gnb-*", "ocudu-cu-*", "ocudu-cu-cp-*", "ocudu-cu-up-*", "ocudu-du-*")
 
@@ -96,12 +97,12 @@ def build_report(given: Path) -> dict:
     report["role"] = primary.stem.replace("_", "-")
     report["present"] = []
     report["missing"] = []
-    for glob in (primary.name, *SIDECARS, run.CONFIG_GLOB):
-        found = sorted(f.name for f in run_dir.glob(glob) if f.is_file())
+    for globs in ((primary.name,), *SIDECARS):
+        found = next((names for g in globs if (names := sorted(f.name for f in run_dir.glob(g) if f.is_file()))), [])
         if found:
             report["present"] += found
         else:
-            report["missing"].append(glob)
+            report["missing"].append(globs[0])
     if len(components) > 1:
         report["components"] = components
         report["resolved_component"] = next(

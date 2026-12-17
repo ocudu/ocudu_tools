@@ -7,7 +7,8 @@ For diagnosing a *failed* registration, see `../troubleshooting/registration.md`
 ## Trigger event
 
 `f1ap.pcap` contains an `InitialULRRCMessageTransfer` carrying an RRC Setup
-Request; this then drives the CU to send `InitialUEMessage` to the AMF.
+Request. The NAS PDU of the later RRC Setup Complete drives the CU to send
+`InitialUEMessage` to the AMF.
 
 ## Expected sequence across pcaps
 
@@ -16,11 +17,11 @@ f1ap.pcap   InitialULRRCMessageTransfer        (T0)
 f1ap.pcap   DLRRCMessageTransfer (RRC Setup)   (T0 + tens of ms)
 f1ap.pcap   ULRRCMessageTransfer (RRC Setup Complete carrying NAS)  (T0 + ~100 ms)
 ngap.pcap   InitialUEMessage                   (just after the above)
-ngap.pcap   DownlinkNASTransport (Auth Req)    (T0 + AMF RTT)
+ngap.pcap   DownlinkNASTransport (Auth Req)    (T0 + AMF RTT; AMF assigns AMF-UE-NGAP-ID)
 ngap.pcap   UplinkNASTransport   (Auth Resp)
 ngap.pcap   DownlinkNASTransport (Security Mode Cmd)
 ngap.pcap   UplinkNASTransport   (Security Mode Complete)
-ngap.pcap   InitialContextSetupRequest         (AMF assigns AMF-UE-NGAP-ID)
+ngap.pcap   InitialContextSetupRequest
 f1ap.pcap   UEContextSetupRequest              (CU to DU)
 f1ap.pcap   UEContextSetupResponse
 ngap.pcap   InitialContextSetupResponse
