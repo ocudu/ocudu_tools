@@ -34,6 +34,9 @@ checkout is not in-project, or has pending changes, ask first; if the user
 declines, use a temporary worktree at that revision or skip the source analysis.
 An in-project checkout with a clean tree can be switched without asking.
 
+Analysis reads the run's build; an edit to this skill checks against
+`origin/dev` instead (`../self-maintenance.md` § Step 1).
+
 ## How to navigate
 
 Start at the subsystem directory's `README.md`, which indexes the `.md` docs

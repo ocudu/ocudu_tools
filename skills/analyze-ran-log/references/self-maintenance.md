@@ -34,12 +34,15 @@ Before editing, classify what you learned:
    log under analysis (e.g. "X dominated", "the bottleneck was Y here"). Frame it
    as "this latency/behaviour can come from A/B/C — check signal Z to tell which".
    Never persist the run's verdict or run-specific findings.
-2. **Does it depend on log lines that exist only on a work branch?** If a
-   parser/profiler keys on trace points not yet merged to mainline, keep that
-   tooling in a **temp script** (e.g. under `/tmp`), not in `scripts/<type>/`.
-   Fold it into the skill only once the corresponding log lines are mainlined.
-   General *knowledge* about the mechanism can still be written here, phrased
-   against mainline-observable signals.
+2. **Does it hold on OCUDU `origin/dev`?** The skill follows `origin/dev`, not
+   the branch a run was built from. Before persisting a log string, config
+   option, constant, event name or behaviour read from the source, check it there
+   (`git -C <ocudu> fetch origin dev`, then
+   `git -C <ocudu> grep -n -F '<string>' origin/dev -- lib apps include`); the
+   working tree may sit on a feature branch. Something only on an unmerged branch
+   stays in a temp script or note (e.g. under `/tmp`) until it is merged. General
+   knowledge about a mechanism can still be written here, phrased against
+   signals observable on `origin/dev`.
 3. **Is it operator/preference knowledge** (how the user likes to work, a
    workflow correction)? That goes to the project auto-memory under
    `~/.claude/projects/<project-key>/memory/`, **not** here.
