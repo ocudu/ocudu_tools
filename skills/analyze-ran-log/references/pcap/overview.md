@@ -1,7 +1,6 @@
 # pcap — overview slot
 
-Type-specific slot for the **overview** activity; the driving playbook pulls this
-in. Preflight (`SKILL.md` § Resolve & classify) already confirmed each file's
+Preflight (`SKILL.md` § Resolve & classify) already confirmed each file's
 format.
 
 ## single pcap

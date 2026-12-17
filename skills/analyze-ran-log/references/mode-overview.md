@@ -2,7 +2,7 @@
 
 Produce one consolidated, factual overview: summarize each artifact through its
 own type, then add the cross-source layer on top. **Do not** enter the
-investigation loop. Ask `AskUserQuestion` only at the end (escalation).
+investigation; the user decides whether to dig further.
 
 Generic mechanics live here; the per-type specifics (which summary script, which
 summary-block template) live in `references/<kind>/overview.md`. Substitute
@@ -92,14 +92,9 @@ anomalies come from Phase C.
 
 ## Phase E — optional escalation
 
-If anomalies were found, end with a single `AskUserQuestion`:
-
-- **Investigate** — read `mode-investigate.md` and enter it on the first anomaly,
-  reusing the cached script output from Phase B/C (don't re-run).
-- **Query** — read `mode-query.md` and answer a specific question.
-- **Done** — no further analysis.
-
-Do not ask if the run was clean — end with the overview.
+If anomalies were found, end with one line offering to investigate the most
+significant one (`mode-investigate.md`, reusing the cached script output). A
+clean run ends with the overview.
 
 ## Persist learnings
 

@@ -1,8 +1,5 @@
 # Amarisoft UE — overview slot
 
-Type-specific slot for the **overview** activity; the driving playbook pulls
-this in.
-
 ## inventory
 
 Resolve already reported the run dir and which of `ue.log`, `stdout.log`,

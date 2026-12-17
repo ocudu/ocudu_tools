@@ -1,8 +1,5 @@
 # OCUDU — query slot
 
-Type-specific slot for the **query** activity; the driving playbook pulls this
-in.
-
 ## restate and scope
 
 Identify:

@@ -1,7 +1,6 @@
 # correlate — overview slot
 
-Type-specific slot for the **overview** activity; the driving playbook pulls this
-in. It is the cross-source layer added **on top of** the per-component summaries,
+The cross-source layer added **on top of** the per-component summaries,
 and the value-add of a whole-run overview: things no single artifact can see.
 
 Read `cross-correlation.md` first if not already loaded.

@@ -1,8 +1,5 @@
 # VIAVI — overview slot
 
-Type-specific slot for the **overview** activity; the driving playbook pulls
-this in.
-
 ## run summary script
 
 ```bash

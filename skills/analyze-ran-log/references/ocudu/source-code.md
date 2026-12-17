@@ -8,8 +8,8 @@ it, and how to read it.
 
 ## When
 
-Escalation only. Reach for the source when the log-observable docs here don't
-resolve a parameter/metric/sequence question — **when clues plateau, not before**.
+Reach for the source when the log-observable docs here don't resolve a
+parameter/metric/sequence question.
 Typical trigger: doubt about the exact meaning of a field in `metrics.json` / the
 `gnb.log` trace that the format refs don't pin down.
 

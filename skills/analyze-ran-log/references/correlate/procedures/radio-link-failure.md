@@ -68,7 +68,7 @@ the UE context (direct RLF: CU `ue=` stable, new C-RNTI) or created a new one
 
 ## What to report
 
-Fill the driving playbook's Phase D Diagnosis block — don't invent a second
+Fill the playbook's Diagnosis block — don't invent a second
 format. This trace supplies its **What failed** and **Key evidence** content:
 
 - the failure window as `rnti 0x<RNTI>, slots <a>..<b>, ~<ts>`;

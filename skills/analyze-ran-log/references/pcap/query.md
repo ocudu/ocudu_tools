@@ -1,8 +1,5 @@
 # pcap — query slot
 
-Type-specific slot for the **query** activity; the driving playbook pulls this
-in.
-
 ## restate and scope
 
 Identify the smallest filter that answers the question: which pcap, which display

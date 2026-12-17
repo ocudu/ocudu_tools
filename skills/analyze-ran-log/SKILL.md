@@ -13,221 +13,111 @@ description: >
   `test_gnb[...]` / `ocudu-*` / `amarisoft-*` directory, a GitLab CI job URL, or
   a format question with no artifact in hand ("what does <log line> mean", "how
   does OCUDU log a handover").
-version: 0.2.0
+version: 0.3.0
 user-invocable: true
 allowed-tools: Bash(python3 *analyze-ran-log/scripts*), Bash(python3 -m zipfile *), Bash(LC_ALL=C grep:*), Bash(git log:*), Bash(git show:*), Bash(git diff:*), Bash(git status:*), Bash(git rev-parse:*), Bash(git worktree:*), Bash(curl:*), Bash(glab:*), Bash(ls:*), Bash(grep:*), Bash(find:*), Bash(file:*), Bash(stat:*), Bash(wc:*), Bash(head:*), Bash(tail:*), Bash(sed:*), Bash(sort:*), Bash(uniq:*), Bash(awk:*), Bash(comm:*), Bash(capinfos:*), Bash(tshark:*), Bash(realpath:*), Bash(sha256sum:*), Bash(cat:*), Skill, Edit, Write
 ---
 
 # Analyze a RAN log / capture / run
 
-Both the **reference** for RAN test artifacts (formats, procedure ladders,
-grep/tshark recipes, helper scripts) and the **playbook** for acting on them
-(produce an overview, answer a question, root-cause a failure).
+Reference for RAN test artifacts (formats, procedure ladders, grep/tshark
+recipes, helper scripts) and playbooks for acting on them.
 
-Five artifact **types**, each with its own subtree:
-
-| Type | Scope | Subtree |
+| Type | Artifacts | Subtree |
 |---|---|---|
-| `pcap` | `*.pcap`/`*.pcapng` — Upper-PDU captures (NGAP/F1AP/E1AP/MAC-NR/RLC-NR), usually five siblings (`mac`,`rlc`,`f1ap`,`e1ap`,`ngap`) per run | `references/pcap/`, `scripts/pcap/` |
-| `ocudu` | OCUDU `gnb`/`du`/`cu`/`cu_cp`/`cu_up` artifacts: `gnb.log`, `stdout*.log`, `ocudu_gnb.yml`, `metrics.json` | `references/ocudu/`, `scripts/ocudu/` |
+| `pcap` | `*.pcap`/`*.pcapng` Upper-PDU captures (NGAP/F1AP/E1AP/MAC-NR/RLC-NR), usually five siblings per run | `references/pcap/`, `scripts/pcap/` |
+| `ocudu` | OCUDU `gnb`/`du`/`cu`/`cu_cp`/`cu_up`: `gnb.log`, `stdout*.log`, `ocudu_gnb.yml`, `metrics.json` | `references/ocudu/`, `scripts/ocudu/` |
 | `amari-ue` | Amarisoft UE simulator: `ue.log`, `stdout.log`, `amarisoft_ue.cfg` | `references/amari-ue/`, `scripts/amari-ue/` |
-| `viavi` | VIAVI RU-simulator (TM500) command/event log: `*_Command_Log*.txt` (or its identical `.zip`) | `references/viavi/`, `scripts/viavi/` |
-| `correlate` | **Cross-artifact**: line up the same event across UE log, gNB log, and pcaps for a whole run — clock/slot alignment, UE-identity joining, PRACH/PUSCH/PUCCH sent-vs-received | `references/correlate/`, `scripts/correlate/` |
+| `viavi` | VIAVI RU-simulator (TM500) command/event log: `*_Command_Log*.txt` (or `.zip`) | `references/viavi/`, `scripts/viavi/` |
+| `correlate` | Several artifacts of one run lined up: clock/slot alignment, UE-identity joining, sent-vs-received | `references/correlate/`, `scripts/correlate/` |
 
-Alongside them, **`references/common/`** holds the artifact-agnostic layer —
-protocol/procedure *semantics* (the F1AP message set, the UE-attach ladder), the
-UE identifier model, the 3GPP spec map, the FAPI reference. `resolve.py` never
-selects it; load it *in addition* to a type subtree when you need the meaning
-behind an observation. Axis split: `common/` = *what should happen*, the type
-subtrees = *how it looks here*, `correlate/` = *how to line up several
-artifacts*. See `references/common/README.md`.
+`references/common/` holds what *should* happen (procedure ladders, protocol
+message sets, UE identifiers, spec map, FAPI); the type subtrees hold how it
+*looks* in each artifact.
 
----
+Each type subtree has `conventions.md` (scoping and size facts, read it before
+working on that type), `overview.md` / `query.md` / `investigate.md` (the
+type-specific part of each activity), `reference/` (formats and expected
+sequences) and `troubleshooting/` (symptom-first failure playbooks). Read what
+the task needs; single-artifact work rarely needs a sibling type's subtree.
 
-## Step 1 — what do you have?
+## Getting started
 
-| Input | Do this |
-|---|---|
-| A **GitLab CI job URL** | Follow `references/ci-retrieval.md` to fetch + unzip into a local dir, then continue as a local run. |
-| An **artifact or directory** (`test_gnb[...]`, `ocudu-*`, `amarisoft-*`, a single log/pcap/config) | Resolve it (§ Resolve & classify), then go to Step 2. |
-| **No artifact** — a format / semantics / procedure question ("what does this log line mean", "how does OCUDU log a handover", "which pcap carries F1AP") | See § No-artifact questions below. **No resolve, no mode doc** — this is the cheap path. |
-| Neither, and it's not a knowledge question | Ask the user for a path or CI URL. |
+- **GitLab CI job URL:** fetch it per `references/ci-retrieval.md`, then treat it
+  as a local run.
+- **Artifact or directory:** resolve it (below), then pick a playbook:
+  - `references/mode-overview.md` — what happened in this run (also the default
+    for a bare path with no question).
+  - `references/mode-query.md` — a concrete question ("how many handovers",
+    "did the UE's PRACH reach the gNB").
+  - `references/mode-investigate.md` — why something failed.
 
-### No-artifact questions
-
-Split on what the question is really asking:
-
-- **"What *should* happen?"** — a procedure ladder, a message's meaning, an
-  identifier definition, a spec clause. Read `references/common/` **first**; that
-  is where artifact-agnostic semantics live. Descend into a type only if the
-  answer needs the observation surface.
-- **"How does it *look* here?"** — the question quotes a concrete log line, field,
-  filename, or tool. Pick the type by keyword, then read its
-  `references/<type>/reference/`:
-
-  | Keyword in the question | Type |
-  |---|---|
-  | `gnb.log`, `du.log`, `cu*.log`, `ocudu_*.yml`, `metrics.json`, `ue=N`, `c-rnti=`, a `[LAYER]` tag | `ocudu` |
-  | `ue.log`, `amarisoft_ue.cfg`, a 4-hex UE_ID, `5GMM-`, CBR, sim events | `amari-ue` |
-  | `.pcap`/`.pcapng`, tshark, a frame number, a dissector field, Upper-PDU | `pcap` |
-  | `*_Command_Log*`, `UE Id:`, `I: CMPI`, GETSTATS, `CU PLANE ACTIVE`, TM500 | `viavi` |
-  | joining two sources, SFN.slot, clock offset, which-side-failed | `correlate` |
-
-The same vocabulary appears in more than one type (`crc=KO` on the gNB vs
-`crc=FAIL` on the UE; four types document a handover). If the question doesn't
-disambiguate, answer from `references/common/` and name the per-type difference
-rather than guessing which side they meant.
-
----
-
-## Step 2 — intent gate (artifact present)
-
-Load **at most one** mode playbook, chosen from the user's wording:
-
-| Wording | Load |
-|---|---|
-| "why", "what went wrong", "root cause", "debug", "investigate", "find the bug" | `references/mode-investigate.md` |
-| a concrete answerable question ("how many handovers", "when did the UE attach", "did the UE's PRACH reach the gNB") | `references/mode-query.md` |
-| **anything else** — "analyze/summarize this run", "what happened", a bare path or CI URL, no specific question | `references/mode-overview.md` |
-
-**Do not ask the user to pick a mode** — they don't think in modes, and
-`mode-overview.md` § Phase E already offers *Investigate / Query / Done* once the
-cheap scripted summary is on the table. Explicit wording wins; everything else
-defaults to overview.
-
-Modes compose freely: a mode doc may hand off to another by reading it directly
-(no re-invocation), and the earlier mode's script output is already in the
-session cache — **reuse it, don't recompute**. When the user gives several
-instructions, do them in order and ask before switching modes.
-
----
-
-## Step 3 — read the type subtree
-
-Under `references/<type>/`:
-
-- **`conventions.md`** — type-specific resolve scoping and efficiency deltas.
-  **Read this first.**
-- **`overview.md`** / **`query.md`** / **`investigate.md`** — the type's slot for
-  each activity: the summary-block template, the search-script flags and
-  question→command table, and the symptom → `troubleshooting/*.md` dispatch.
-  The mode playbook drives; these supply the type-specific part. Load only the
-  one the mode needs.
-- **`reference/`** — lazily-loaded knowledge: format refs (`log-format.md` /
-  `config-format.md` / `pcap-format.md`), protocol field refs (`protocols/`,
-  pcap), and per-procedure expected-sequence + vocabulary docs (sequence only;
-  failure content lives in the paired `troubleshooting/` doc).
-- **`troubleshooting/`** — symptom-first failure playbooks (failure markers +
-  investigation checklist). The entry point when starting from a symptom.
-- **`scripts/<type>/`** — pre-vetted helpers that emit compact summaries.
-
-`correlate` deviates in two ways: its reference material is flat rather than under
-`reference/`, and it carries `procedures/` (cross-artifact traces) instead of
-`troubleshooting/`. Its `conventions.md` and three activity slots are the same as
-everyone else's.
-
-**Load only what the type needs** — single-artifact work pulls just that type's
-subtree, never a sibling's. Two deliberate exceptions: `references/common/` is
-pulled by any type when the shared semantics / spec / FAPI are needed; and
-`correlate` loads `references/correlate/` *and* draws on the per-artifact
-subtrees it joins.
-
----
+  They compose: an overview can turn into an investigation without re-running
+  the scripts whose output is already cached.
+- **No artifact, a knowledge question:** answer "what should happen" from
+  `references/common/`, and "how does it look here" from the matching type's
+  `reference/`. Vocabulary overlaps across types (`crc=KO` on the gNB vs
+  `crc=FAIL` on the UE), so when the question doesn't say which side, answer
+  from `common/` and name the per-type difference.
 
 ## Resolve & classify
-
-One dispatcher classifies the input and runs the matching per-type resolve /
-preflight in a single call:
 
 ```bash
 python3 ${CLAUDE_SKILL_DIR}/scripts/resolve.py <artifact-or-dir>
 ```
 
-It classifies the input — a `.pcap`/`.pcapng` or a directory of sibling pcaps →
-`pcap`; a `gnb.log` / OCUDU component or run dir → `ocudu`; a `ue.log` /
-Amarisoft UE component or run dir → `amari-ue`; a `*_Command_Log*.txt`/`.zip` (or
-a dir holding one) → `viavi`; a whole run dir spanning **≥2 RAN application
-components** (gNB + UE + 5GC) → `correlate` — then delegates to that kind's
-`scripts/<kind>/resolve.py`. It prints the resolved `kind`, the
-`-> read references/<type>/` pointer, the per-kind inventory/validation, and a
-final `verdict:` line. **Bail if the verdict is not OK.** When the input matches
-no kind, it says so — ask the user rather than guessing.
+Classifies the input (`pcap` / `ocudu` / `amari-ue` / `viavi`, or `correlate`
+for a run dir spanning ≥2 RAN components), runs that type's resolve/preflight,
+and prints the inventory and a `verdict:` line. A non-OK verdict means the
+artifacts are unusable as given; report why instead of analysing. When nothing
+matches, ask the user what the input is.
 
 A Retina `test_gnb[...]` directory typically contains:
 
 | Component dir | Artifacts | Type |
 |---|---|---|
-| `ocudu-gnb-*` / `ocudu-du-*` / `ocudu-cu-*` / `ocudu-cu-cp-*` / `ocudu-cu-up-*` | `gnb.log`/`du.log`/`cu*.log`, `stdout*.log` (`stdout_du.log` of a split DU), `ocudu_*.yml`, `metrics.json` | `ocudu` |
+| `ocudu-gnb-*` / `ocudu-du-*` / `ocudu-cu-*` / `ocudu-cu-cp-*` / `ocudu-cu-up-*` | `gnb.log`/`du.log`/`cu*.log`, `stdout*.log`, `ocudu_*.yml`, `metrics.json` | `ocudu` |
 | (the same dirs) | `*.pcap` (`ngap`/`f1ap`/`e1ap`/`mac`/`rlc`) | `pcap` |
 | `amarisoft-ue-*` | `ue.log`, `stdout.log`, `amarisoft_ue.cfg` | `amari-ue` |
 | VIAVI tester output | `*_Command_Log*.txt`/`.zip` | `viavi` |
-| `amarisoft-mme-*` / `amarisoft-5gc-*` | `mme/<ts>/`: `mme.log`, `amarisoft_mme.cfg` | light-touch (future `amari-5gc` type) |
-| (whole run, ≥2 components) | cross-artifact correlation | `correlate` |
-| (top level) | `testbed.json`, `test.html`, `agent-log-*.log` | the mode playbook |
-
-Per-type scoping notes (multi-component run dirs, sibling-pcap scope, Upper-PDU
-dissector preflight) are in `references/<type>/conventions.md`.
-
----
+| `amarisoft-mme-*` / `amarisoft-5gc-*` | `mme/<ts>/`: `mme.log`, `amarisoft_mme.cfg` | no type yet; grep it |
+| (top level) | `testbed.json`, `test.html`, `agent-log-*.log` | read directly |
 
 ## Other sources
 
-Beyond this skill's own references:
+- **`spec-explorer` skill:** canonical 3GPP text when a finding depends on
+  expected behaviour (procedure sequence, IE meaning, timer).
+- **OCUDU source:** when behaviour depends on the implementation.
+  `references/ocudu/source-code.md` covers finding a checkout that matches the
+  run's build and the permission model for reading or changing it.
 
-1. **`spec-explorer`** — when a finding needs the *expected* 3GPP behaviour
-   (procedure sequence, IE meaning, timer). Invoke it via the `Skill` tool to get
-   canonical, line-numbered spec text rather than reasoning from memory.
-2. **OCUDU source** — when behaviour depends on what the implementation actually
-   does. `references/ocudu/source-code.md` owns the loading protocol: where to
-   find a checkout (`$ANALYZE_RAN_LOG_OCUDU_PATH` → in-project → elsewhere under
-   `$HOME` → public repo, with the permission model), matching the run's build,
-   and read-only navigation.
+## Efficiency rules
 
----
+`references/<type>/conventions.md` adds per-type facts.
 
-## Efficiency rules (shared)
-
-These hold for every type; `references/<type>/conventions.md` adds the deltas.
-
-- **Run the helper scripts from within this skill.** The frontmatter
-  `allowed-tools` pre-authorizes them only while the skill is active, so they
-  execute without permission prompts and no `settings.json` edits are needed.
-- **Session cache dir.** All intermediate state (script outputs you may
-  post-filter, large spills, staged inputs) lives under one per-session,
-  user-private directory:
-  `${CLAUDE_CODE_TMPDIR:-/tmp}/claude-skills-${CLAUDE_CODE_SESSION_ID}/`. Write
-  files with a **type prefix** — `pcap-`, `ocudu-`, `amari-`, `viavi-`,
-  `correlate-` — so the types don't collide. Helper scripts create the dir
-  lazily; the OS reaps `/tmp` on reboot, so no manual cleanup.
-- **Never** read a raw `gnb.log` / `ue.log` / pcap into context — they can be
-  tens to hundreds of thousands of lines (or huge frame dumps). Use the per-type
-  summary/search scripts, or grep for specific patterns.
-- **Cap** any grep / `tshark -T fields` output at ~200 lines (`| head -n 200`);
-  spill larger results to `<cache-dir>/<type>-<purpose>-<sha>.{txt,tsv}` and
-  report the path.
-- **Prefer** the helper scripts in `scripts/<type>/` over hand-crafted grep /
-  tshark chains — they are pre-vetted, cache where useful, and emit compact
-  summaries instead of raw lines/frames.
-- **Reuse** the cache: if a file you'd produce already exists for the same input,
-  post-filter it instead of re-running the script.
-- **Clocks/slots**: same-process logs+pcaps (and ZMQ/co-located UE↔gNB) share one
-  clock (Δ≈0); off-host sources (VIAVI tester, remote 5GC, a UE sim on another
-  box) may be offset — measure per run before comparing wall-clocks, and prefer
-  the clock-independent **(SFN.slot, RNTI)** key. Details plus the
+- Raw `gnb.log` / `ue.log` / VIAVI logs run to hundreds of thousands of lines and
+  pcaps to huge frame dumps; reading one into context exhausts it. Use the
+  per-type summary/search scripts or targeted greps.
+- Cap grep / `tshark -T fields` output at ~200 lines; spill larger results to
+  `<cache-dir>/<type>-<purpose>-<sha>.{txt,tsv}` and report the path.
+- The scripts in `scripts/<type>/` encode parsing quirks hand-written greps miss
+  and print compact summaries; they are the first tool for anything they cover.
+  Running them from this skill needs no permission prompt.
+- Session cache dir: `${CLAUDE_CODE_TMPDIR:-/tmp}/claude-skills-${CLAUDE_CODE_SESSION_ID}/`,
+  with a type prefix on each file (`pcap-`, `ocudu-`, `amari-`, `viavi-`,
+  `correlate-`). Scripts create it lazily. Post-filter an existing output
+  instead of re-running the script on the same input.
+- Clocks: same-process logs and pcaps (and ZMQ/co-located UE↔gNB) share one
+  clock; off-host sources (VIAVI tester, remote 5GC, a UE sim on another box)
+  may be offset. Measure the offset per run before comparing wall-clocks, and
+  prefer the clock-independent **(SFN.slot, RNTI)** key. Details and the
   capinfos/tshark display-TZ trap: `references/correlate/cross-correlation.md`.
 - In multi-UE runs, scope by UE identifier (`ue=N`, `c-rnti=0xNNNN`, UE-id,
-  `--rnti`) **early** — the cross-product over UEs is large.
+  `--rnti`) early; the cross-product over UEs is large.
 
----
+## Self-maintenance
 
-## Memory & self-maintenance
-
-When — and **only** when — a session surfaces something to persist (a
-generalisable learning, or a doc/script that is wrong/stale), or the user asks to
-"reorganize <type> knowledge" / "reorganize the mode playbooks", **load
-`references/self-maintenance.md` and follow it**. It covers what is/isn't worth
-saving, where each kind goes, the one-way layering, and the confirm-before-edit
-flow.
-
-Guardrails (always): edit only this skill's own trees, never elsewhere, and never
-`git add`/`commit`/`push` — leave diffs for the user to review.
+When a session surfaces a generalisable learning or a wrong/stale doc or
+script, or the user asks to "reorganize <type> knowledge" / "reorganize the
+mode playbooks", load `references/self-maintenance.md`. Edit only this skill's
+own trees, and never `git add`/`commit`/`push`: the user reviews the diff.

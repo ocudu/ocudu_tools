@@ -1,9 +1,5 @@
 # OCUDU — investigate slot
 
-Type-specific slot for the **investigate** activity. The driving playbook owns
-the loop, the Found/Clues/Next block, and the Diagnosis template; this file only
-supplies what is specific to this artifact.
-
 ## symptom — how to identify things here
 
 - Which component: `ocudu-gnb-*` vs `ocudu-cu-*` vs `ocudu-du-*`.
@@ -19,7 +15,7 @@ failure, RRC reestablishment, msg3 NACKs, abnormal shutdown, dropped traffic.
 ## symptom → playbook
 
 Ordered **most-specific first** — take the first row that matches, preferring one
-whose marker you can actually point at (see the playbook's Phase B).
+whose marker you can actually point at.
 
 | Symptom | Playbook |
 |---|---|

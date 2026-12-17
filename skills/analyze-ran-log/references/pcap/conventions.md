@@ -1,8 +1,6 @@
 # pcap conventions
 
-Type-specific deltas for `pcap` artifacts. The shared resolve / efficiency /
-memory flow lives in the skill `SKILL.md`; this file carries only what is
-particular to Upper-PDU packet captures.
+Facts particular to `pcap` artifacts.
 
 ## Subtree layout
 

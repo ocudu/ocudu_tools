@@ -1,8 +1,6 @@
 # amari-ue conventions
 
-Type-specific deltas for `amari-ue` artifacts (Amarisoft UE simulator). The
-shared resolve / efficiency / memory flow lives in the skill `SKILL.md`; this
-file carries only what is particular to Amarisoft UE logs.
+Facts particular to `amari-ue` artifacts (Amarisoft UE simulator).
 
 A single run directory typically contains:
 

@@ -1,8 +1,6 @@
 # viavi conventions
 
-Type-specific deltas for `viavi` artifacts (the VIAVI RU-simulator command log).
-The shared resolve / efficiency / memory flow lives in the skill `SKILL.md`; this
-file carries only what is particular to VIAVI logs.
+Facts particular to `viavi` artifacts (the VIAVI RU-simulator command log).
 
 A VIAVI test produces a single artifact in two forms:
 

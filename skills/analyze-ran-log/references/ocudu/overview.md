@@ -1,7 +1,6 @@
 # OCUDU — overview slot
 
-Type-specific slot for the **overview** activity; the driving playbook pulls this
-in. Assumes the input is resolved to a run directory and that the § Efficiency
+Assumes the input is resolved to a run directory and that the § Efficiency
 rules apply.
 
 ## inventory

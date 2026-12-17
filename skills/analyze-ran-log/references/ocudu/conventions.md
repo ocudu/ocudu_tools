@@ -1,8 +1,7 @@
 # ocudu conventions
 
-Type-specific deltas for `ocudu` artifacts (OCUDU `gnb`/`du`/`cu`/`cu_cp`/
-`cu_up` binaries). The shared resolve / efficiency / memory flow lives in the
-skill `SKILL.md`; this file carries only what is particular to OCUDU gNB logs.
+Facts particular to `ocudu` artifacts (OCUDU `gnb`/`du`/`cu`/`cu_cp`/
+`cu_up` binaries).
 
 A single run directory typically contains:
 
