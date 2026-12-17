@@ -20,8 +20,9 @@ allowed-tools: Bash(python3 *analyze-ran-log/scripts*), Bash(python3 -m zipfile 
 
 # Analyze a RAN log / capture / run
 
-Reference for RAN test artifacts (formats, procedure ladders, grep/tshark
-recipes, helper scripts) and playbooks for acting on them.
+Makes RAN log analysis efficient (scripts first, size limits, caching) and
+records the gotchas and points of confusion of each artifact. Not a catalogue of
+log lines.
 
 | Type | Artifacts | Subtree |
 |---|---|---|
@@ -114,6 +115,11 @@ A Retina `test_gnb[...]` directory typically contains:
   the shell does not define: replace it with the directory of the resolve
   command above.
 - Before comparing wall-clocks across sources: `references/correlate/cross-correlation.md` § Clocks.
+- Literal strings of the OCUDU app logs (`gnb.log`, `du.log`, `cu*.log`) in
+  these docs are hints that drift across OCUDU versions. When one does not
+  match, grep looser (layer tag, procedure name, identifier) or check the source
+  at the run's build (`references/ocudu/source-code.md`); a missing marker does
+  not prove the event did not happen.
 - In multi-UE runs, scope by UE identifier (`ue=N`, `c-rnti=0xNNNN`, UE-id,
   `--rnti`) early; the cross-product over UEs is large.
 

@@ -26,7 +26,7 @@ wrong fix.
 - `references/<kind>/investigate.md` maps symptoms to `troubleshooting/*.md`
   playbooks, most specific first. Prefer a row whose failure marker you can
   point at in the log over one that only describes the outcome. Each playbook
-  cites the expected sequence in its `reference/` sibling.
+  cites the expected sequence (its `reference/` sibling or the `common/` ladder).
 - With no matching row: find the last successful event before the symptom and
   the first divergent one after it; the gap is the hypothesis space.
 

@@ -1,8 +1,7 @@
 # UE-lifecycle latency profiling
 
-Load this only when the task is *how long UE creation / reconfiguration /
-removal takes* (per-stage and end-to-end). For everyday overviews/failures it is
-not needed.
+For *how long UE creation / reconfiguration / removal takes* (per stage and
+end to end).
 
 ```bash
 python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/ocudu_ue_proc_latency.py <gnb.log> [proc-filter-substr]
@@ -10,54 +9,34 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/ocudu_ue_proc_latency.py <gnb.log> [pr
 
 The filter matches in any case (`sched` keeps `Sched UE Config`); with no match it lists the procedures of the log.
 
-**Prerequisite — L2 log levels.** The DU/MAC `proc="..."` traces this tool keys
-on are emitted only when `du_level` (DU-manager) and `mac_level` (MAC — which also
-gates SCHED; see `reference/config-format.md` § Common overrides) are at `info`/`debug`. In a Release build or
-any run with these at `warning` the traces are absent and the profiler prints
-`no DU UE procedure in the log` — this is a config artifact, not a fast run. Check the summary's
-`Log levels` / `L2 traces` line first (run `ocudu_log_summary.py`); if it reports
-L2 traces suppressed, the per-stage latencies are simply unavailable from that
-log. Note this also means a monolithic gNB log can look CU-only at a glance when
-only `rrc`/`cu` are at `info`.
-At `info`, `MAC UE Creation`, `MAC UE Reconfiguration`, `MAC UE Removal` and
-`Sched UE Config` log only their `done` stage, so the profiler prints `no latency`
-for them: their starts need `mac_level=debug`. `UE Create`, `UE Configuration` and
-`UE Delete` have their latencies at `info`.
+**Prerequisite: L2 log levels.** The DU/MAC `proc="..."` traces it keys on log
+only with `du_level` and `mac_level` (which also gates SCHED) at info or debug.
+At `warning` the tool prints `no DU UE procedure in the log`: a config artifact,
+not a fast run; check the summary's log levels first. The same makes a
+monolithic gNB log look CU-only when only `rrc`/`cu` are at info. At info,
+`MAC UE Creation`, `MAC UE Reconfiguration`, `MAC UE Removal` and
+`Sched UE Config` log only their done stage (`no latency`; their starts need
+`mac_level: debug`); `UE Create`, `UE Configuration` and `UE Delete` have
+latencies at info.
 
-Reconstructs every UE-lifecycle procedure instance and reports per-stage and
-total latency (n, mean, p50, p90, p99, max), grouped into CREATION
-(`UE Create` + `MAC UE Creation`), CONFIGURATION (`UE Configuration` +
-`MAC UE Reconfiguration` + `Sched UE Config`) and REMOVAL (`UE Delete` +
-`MAC UE Removal` + `UE Context Release`). The optional second arg filters by a
-procedure-name substring (e.g. `"UE Delete"`).
+Reports per-stage and total latency (n, mean, p50, p90, p99, max) of every UE
+procedure instance, grouped into creation, configuration and removal.
 
-Key properties:
+The tool keys on DU/MAC `proc="..."` stage markers, so it degrades gracefully:
+builds with only start/finish lines give the total, builds with granular stages
+the breakdown; a transition with no logged stages has no row. Instances are
+keyed per `(ue, procedure)` and reopened on each start, so `ue=` reuse and
+repeated reconfigurations count separately. Racing stages (MAC UL/DL context
+creation) are measured from the MAC start, the commit from `max(UL, DL)`.
 
-- **Declarative + graceful degradation.** Stages live in a registry of
-  `proc="..."` markers. Builds that emit only `Procedure started/finished` yield
-  the end-to-end total; builds with the granular MAC/DU stage traces get the
-  full per-stage breakdown. A transition whose stages the log lacks has no row
-  (a procedure with none prints `no latency: only stage ... logged`), so the
-  same tool works on mainline and instrumented branches.
-- **Instance-correct.** Records are keyed per `(ue, procedure)` and re-opened on
-  each procedure start, so UE-id reuse across re-creations and multiple
-  reconfigurations per UE are counted as separate instances.
-- **Parallel-stage aware.** Procedures may define explicit transitions
-  (`TRANSITIONS`) for stages that race — e.g. MAC UL/DL context creation is
-  measured from MAC start, and the commit from `max(UL, DL)`.
-
-Reading the output: § Reading the shapes. Compare branches/builds on mean + tail
-to see which phase dominates.
-
-Extending it: the stage registry (`PROCEDURES`, `TRANSITIONS`) is in
-`parsers.log.procedures` of the ocudu_tools repo (`tools/parsers/`), outside this
-skill. Propose the change to the user rather than editing it.
+Compare builds on mean and tail (§ Reading the shapes). The stage registry
+(`PROCEDURES`, `TRANSITIONS`) is in `parsers.log.procedures` (`tools/parsers/`),
+outside this skill: propose changes to the user.
 
 ## Attributing UE-lifecycle latency
 
-Reusable checklist for *where* a stage's time may come from. Don't assume
-executor queueing — check these signals and let the log decide. Verify file:line
-against current source before quoting.
+Where a stage's time may come from. Check the signals rather than assume executor
+queueing; verify code references at the run's build.
 
 ### UE removal — candidate contributors
 

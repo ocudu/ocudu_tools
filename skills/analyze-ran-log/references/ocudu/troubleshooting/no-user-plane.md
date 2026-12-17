@@ -1,45 +1,37 @@
 # Troubleshooting: attached but no user-plane data
 
-The UE attached at the RRC level (`rrcSetupComplete`, Initial Context Setup done)
-but **no data flows** — no `[GTPU]` SDUs, DRB never usable. The break is in
-PDU-session / DRB setup (E1AP bearer + F1AP DRB plumbing).
+The UE attached at RRC level but no data flows: no GTPU SDUs, DRB never usable.
+The break is in PDU session / DRB setup. Ladder:
+`../../common/procedures/pdu-session-setup.md`; it overlaps the tail of Initial
+Context Setup.
 
-For the **expected message sequence** (13 steps, E1AP↔F1AP↔GTPU), see
-`../reference/pdu-session-setup.md`.
+How it shows in OCUDU:
 
-## Failure markers
+- E1 bearer context setup between `CU-CP-E1` and `CU-UP-E1`; `CU-UP` then logs
+  its own `UE created` for the bearer context. The PDU session's tunnel details
+  at CU-UP log at debug only.
+- The F1 UE context modification registers the DRBs at the DU, which returns
+  its F1-U DL TEIDs; the E1 bearer context **modification** feeds them to the
+  CU-UP, before the RRC reconfiguration. CU-UP then logs the F1-U attach and the
+  modified DRB.
+- `GTPU` logs the tunnels added, then per-SDU lines once traffic flows.
 
-| Where it fails | Marker | Likely cause |
-|---|---|---|
-| Step 5 missing | `BearerContextSetupRequest` not acknowledged | CU-UP not started or rejected the bearer (check `[CU-UP   ]` lines) |
-| Step 5 ack with failure cause | `BearerContextSetupResponse` body shows failed bearers | QoS / DRB ID conflict — check PCAP for cause IE |
-| Step 9 missing | DRB modification stalls | F1-U tunnel attach failed on DU |
-| Step 13 missing despite reconfigComplete | `Tunnel added` not seen | GTPU layer at warning, or tunnel creation actually failed |
-| Step 12 received but no UL data | `[GTPU] [I] UL teid=...: TX PDU` lines absent | UE not generating traffic, or NAS PDU session not activated on UE side |
+## Candidate causes → distinguishing signal
 
-## Investigation checklist
+| Cause | Signal |
+|---|---|
+| CU-UP not started or rejected the bearer | Bearer context setup request without response; `CU-UP` warnings |
+| Bearer setup failed (QoS, DRB id) | Response lists failed bearers; cause IE in `e1ap.pcap` |
+| F1-U tunnel attach failed on the DU | Bearer modification stalls; no F1-U attach at CU-UP |
+| Tunnel not created | Reconfiguration complete but no GTPU tunnel lines (or GTPU below info) |
+| No UE traffic | Everything up, no UL GTPU SDUs: UE not generating traffic or its PDU session not active (UE log) |
 
-1. Did the bearer context come up?
-   ```bash
-   python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/ocudu_log_search.py gnb.log --pattern "BearerContext(Setup|Modification)(Request|Response)" --max-lines 40
-   ```
-2. Did the F1-U tunnel attach?
-   ```bash
-   python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/ocudu_log_search.py gnb.log --pattern "Attaching dl_teid|F1-U tunnel" --max-lines 20
-   ```
-3. Is the user-plane flowing?
-   ```bash
-   python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/ocudu_log_search.py gnb.log --layer GTPU --max-lines 30
-   ```
-4. Did the reconfiguration land?
-   ```bash
-   python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/ocudu_log_search.py gnb.log --pattern "rrcReconfiguration(Complete)?" --max-lines 30
-   ```
-5. If E1AP layer is at warning, enable `e1ap_level: info` in `ocudu_gnb.yml`
-   for the next run, or analyse the `e1ap.pcap` via the `pcap` type.
+## Investigation
 
-## Cross-references
+1. Bearer context: `--pattern "BearerContext(Setup|Modification)(Request|Response)" --max-lines 40`.
+2. F1-U attach: `--layer CU-UP --pattern "F1-U|teid" --max-lines 20`.
+3. User plane: `--layer GTPU --max-lines 30`.
+4. Reconfiguration: `--layer RRC --pattern rrcReconfiguration --max-lines 30`.
+5. E1 below info: `e1ap.pcap` / `f1ap.pcap` with the `pcap` type.
 
-- `../reference/ue-attach.md` — bearer setup overlaps with the attach procedure.
-- `ue-attach-failure.md` — if the attach itself did not complete.
-- `pcap` type: `e1ap.pcap`, `f1ap.pcap` carry the full IE bodies.
+Attach itself incomplete: `ue-attach-failure.md`.

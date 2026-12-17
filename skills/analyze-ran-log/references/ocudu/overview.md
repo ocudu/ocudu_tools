@@ -1,15 +1,12 @@
 # OCUDU — overview slot
 
-Assumes the input is resolved to a run directory and that the § Efficiency
-rules apply.
+Assumes the input is resolved and `conventions.md` § Efficiency rules (ocudu) apply.
 
 ## inventory
 
-Resolve already reported the run dir and which of `gnb.log`, `stdout.log`,
-`ocudu_gnb.yml`, `metrics.json` are present. Also note any sibling `*.pcap` (defer
-those to the `pcap` type) and multi-component setups — a sibling `ocudu-cu-cp-*/`
-or `ocudu-du-*/` means the analysis here covers *this* component only; don't merge
-them in a per-component overview.
+Resolve reported the run dir and the artifacts present. Note sibling `*.pcap`
+(defer to the `pcap` type) and sibling OCUDU components (`ocudu-cu-cp-*/`,
+`ocudu-du-*/`): the overview covers this component only.
 
 ## run summary script
 
@@ -17,38 +14,24 @@ them in a per-component overview.
 python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/ocudu_log_summary.py <run-dir>
 ```
 
-Emits, in one pass:
+One pass: build, configuration (from the config file, else the log echo), run
+lifecycle (AMF connection, NG setup, clean shutdown), cells and UEs, procedure
+counts, scheduler metrics (from `metrics.json`, else the METRICS lines) and
+anomalies. Reading it:
 
-- Build: commit and branch of the log, and the stdout banner commit when it differs.
-- Configuration, from the config file or else the log echo: node type and planes, gnb_id, cell (pci, band, BW, SCS,
-  ARFCN, antennas), duplex (from the TDD pattern, else the band; unknown without either), AMF endpoint, log levels,
-  enabled pcaps.
-- Run lifecycle: first and last log time, duration, AMF SCTP connection, NG setup outcome, clean shutdown.
-- Cells and UEs: cells created, UE creations, Initial Context Setups completed, releases.
-- Procedure counts: RRC reconfigurations, handovers completed (target side, info: `"Intra CU Handover Target Routine"
-  finished`, conditional intra-CU `CHO inter-DU completion finalized` and NGAP `HandoverNotify`; Xn and inter-CU CHO
-  not counted), `reconfigurationWithSync` in RRC bodies (`rrc_level: debug` only), NGAP HandoverRequired/HandoverRequest
-  PDUs, reestablishments, bearer setups/modifications/releases, PRACHs, PHY CRC failures, with a note when they are
-  unreliable: RRC, NGAP, E1AP or CU at `warning` in the config, or, without config levels, no info or debug lines of
-  RRC, NGAP, CU-CP or CU-CP-E1 in the log. No note for a log of no CU-CP, by its banner (DU, CU-UP, DU low), its
-  configured planes or its loggers, nor for RRC when CU-CP logs at info and no UE was created. Initial Context Setups
-  are compared with the UEs of an RRC setup, and not without RRC or CU-CP lines.
-- Scheduler metrics: from `metrics.json` when present (peak DL/UL bitrate per UE, max latency, late HARQs, failed
-  PDCCH/UCI allocations, error indications, Msg3 outcomes, events), else the count of the METRICS rows and the
-  last scheduler one, without the leveled lines of the metrics workers.
-- Anomalies: abnormal exit (no closing `(END)` line), NG setup failure or no response, reestablishments, incomplete
-  Initial Context Setups, high CRC failures, Msg3 failures, failure events (RLF, RRC setup timeout, ConRes timeout,
-  ...: count and first of each type), error and warning line totals with the count and first line of the 5 loggers
-  with most, late HARQs, failed PDCCH allocations, error indications, fewer releases than creations at a clean
-  shutdown.
+- Procedure counts carry a note when the layers they key on log below info;
+  trust the note, a zero there means "not logged".
+- Handover counts cover intra-CU (target routine), conditional intra-CU and NGAP
+  (`HandoverNotify`); Xn and inter-CU CHO are not counted.
+- `Initial Context Setup OK: K/N` is the most useful multi-UE health signal;
+  carry it even when K == N. N counts RRC setups in the log; completions of UEs
+  set up before the log start are reported apart.
+- Traffic figures are **per-UE peaks, not per-cell**, and the script computes
+  **no BLER**: don't invent either.
 
-If the script is absent or fails, fall back to the grep recipes in
-`reference/log-format.md` § Key grep recipes to collect the same info manually.
-
-For UE-lifecycle latency questions (per-stage and end-to-end
-creation/configuration/removal timings), load `latency-profiling.md` — it
-documents `scripts/ocudu/ocudu_ue_proc_latency.py`. Not needed for ordinary
-overviews.
+If the script fails, collect the same with `ocudu_log_search.py` (`query.md`).
+UE-lifecycle latency (creation, reconfiguration, removal timings):
+`latency-profiling.md`.
 
 ## stdout quick-scan
 
@@ -66,44 +49,24 @@ Read `stdout.log` within the size rule of `conventions.md`, to capture:
 ```
 ## OCUDU gNB Run Overview
 
-**Path:** <run-dir>
-**Test:** <parent test dir name, if visible>
-**Build:** commit <sha> on branch <branch>
+**Path:** <run-dir>  **Test:** <parent test dir>  **Build:** <sha> on <branch>
 
 ### Configuration
-- gNB ID: <id> · RAN node: <name>
-- Cells: pci=<N> band=n<X> BW=<Y> MHz <T>T<R>R dl_arfcn=<A> dl_freq=<F> MHz
-- AMF: <ip>:<port> (NG setup: success | failure cause=<X>)
-- Log levels enabled: rrc=<L>, ngap=<L>, f1ap=<L>, pdcp=<L>, mac=<L>, phy=<L>
-- PCAPs: rlc, ngap, f1ap, e1ap, mac (only the ones enabled)
-- Duplex: TDD <pattern> | FDD
+- gNB ID <id> · cells: pci=<N> band=n<X> BW=<Y> MHz <T>T<R>R dl_arfcn=<A> · duplex
+- AMF <ip>:<port> (NG setup: success | failure cause=<X>)
+- Log levels: rrc, ngap, f1ap, pdcp, mac, phy · PCAPs enabled
 
 ### Timeline
-- <time>  gNB started (AMF connected)
-- <time>  ue=0 c-rnti=0x4601 created  (Initial Context Setup → DRB up)
-- <time>  ue=0 released
-- <time>  gNB stopped (clean)
+- <time> gNB started · <time> ue=0 c-rnti=0x4601 created · ... · <time> stopped (clean)
 
 ### Procedures
-- UE attaches:    N    Initial Context Setup OK: K/N
-- RRC reconfig:   N
-- Handovers:      N    (NGAP handover msgs: N)
-- Reestablishments: N
-- Bearer setups:  N    modifications: N    releases: N
-- PRACH events:   N    PHY CRC failures: N
-- Warnings:       N    Errors: N
+- UE attaches N, Initial Context Setup OK K/N · RRC reconfig N · handovers N
+- Reestablishments N · bearer setups/mods/releases · PRACH N · CRC failures N
+- Warnings N · errors N
 
 ### Traffic
-- Peak DL/UL per UE: <X>/<Y> Mbps · max latency <L> us
-- Late DL/UL HARQs: N/N · failed PDCCH/UCI allocs: N/N
-- Msg3 ok/nok: N/N
+- Peak DL/UL per UE, max latency · late DL/UL HARQs · failed PDCCH/UCI · Msg3 ok/nok
 
 ### Anomalies
-- <bullet per anomaly, or "None">
+- <one bullet per anomaly, or "None">
 ```
-
-The traffic figures are **per-UE peaks, not per-cell**, and the script computes
-**no BLER** — don't invent either. `Initial Context Setup OK: K/N` is the single
-most useful multi-UE health signal; carry it even when K == N.
-N counts the RRC setups in the log; completions of UEs set up before the log
-start are reported apart and are not in K.

@@ -1,72 +1,56 @@
 # Loading the OCUDU source tree
 
-The `reference/` docs here cover the **log-observable** layer. The code-side layer
-beneath it — component architecture, threading model, why a metric is computed or a
-procedure sequenced the way it is — lives in the **OCUDU source tree** (its markdown
-docs, plus headers and source). This doc says when to reach for it, where to find
-it, and how to read it.
+These docs cover what the logs show and their traps. The source at the run's
+build is the authority on exact log strings, field meanings, threading and why a
+procedure or metric works the way it does.
 
 ## When
 
-Reach for the source when the log-observable docs here don't resolve a
-parameter/metric/sequence question.
-Typical trigger: doubt about the exact meaning of a field in `metrics.json` / the
-`gnb.log` trace that the format refs don't pin down.
+- A doc's quoted log string does not match the log (strings drift across
+  versions).
+- The meaning of a `gnb.log` field, METRICS field or `metrics.json` key is in doubt.
+- Behaviour depends on the implementation (a scheduler rule, a timer, a
+  procedure order).
 
 ## Where — preference order
 
-If `$ANALYZE_RAN_LOG_OCUDU_PATH` is set, use that checkout — the user saved it in
-a prior session. Otherwise, in order:
+If `$ANALYZE_RAN_LOG_OCUDU_PATH` is set, use that checkout. Otherwise:
 
-1. **In-project** (preferred) — a checkout vendored inside the current project as a
-   git submodule or cloned directory. Check for it first (`.gitmodules`, or an
-   `ocudu`/source directory in the project). Already permissioned — use it directly.
-2. **Elsewhere under `$HOME`** — a separate checkout on the machine. Needs the
-   user's explicit **choice + permission**: ask which path, confirm before relying
-   on it. Do not assume a location.
-3. **Public repo `https://gitlab.com/ocudu/ocudu`** — when no local checkout is
-   usable. Needs the user's permission to fetch; shallow-clone into the session
-   cache dir.
+1. **In-project**: a submodule or cloned directory in the current project
+   (`.gitmodules`, an `ocudu` directory). Already permissioned.
+2. **Elsewhere under `$HOME`**: ask the user which path, and confirm, before
+   relying on it.
+3. **Public `https://gitlab.com/ocudu/ocudu`**: with the user's permission,
+   shallow-clone into the session cache dir.
 
-For tiers 2–3 the choice and permission are the user's to give — ask, don't assume.
-
-Once a checkout is resolved by any tier, offer to persist its path as the
-`ANALYZE_RAN_LOG_OCUDU_PATH` env var in project settings (`.claude/settings.json`
-`env`) so future sessions reuse it without re-detecting or re-asking.
+Once resolved, offer to persist the path as `ANALYZE_RAN_LOG_OCUDU_PATH` in the
+project settings (`.claude/settings.json` `env`).
 
 ## Match the build
 
-The run's build `commit`/`branch` in the `gnb.log` banner identifies the matching
-source version — check out (or verify against) that revision so the code lines up
-with the log under analysis.
-
-Switching revisions is destructive, so guard it: if the checkout is **not**
-in-project, or has **pending changes**, ask the user before dropping anything and
-checking out a different branch. If they decline, either create a **temporary
-worktree** at the target revision (leaving their tree untouched) or abort the
-source-level analysis — don't switch anyway. An in-project checkout with a clean
-tree can be checked out without asking.
+The build line at the top of the log names the commit and branch: check out, or
+verify against, that revision. Switching revisions is destructive: if the
+checkout is not in-project, or has pending changes, ask first; if the user
+declines, use a temporary worktree at that revision or skip the source analysis.
+An in-project checkout with a clean tree can be switched without asking.
 
 ## How to navigate
 
-Start at the relevant subsystem directory's `README.md`, which indexes the sibling
-`.md` docs beside it; follow what it points to. Not every subdirectory ships docs —
-where a layer has none, fall back to its headers/source (`.h`/`.cpp`), or to the
-`spec-explorer` skill for 3GPP behaviour (see `../common/spec-map.md`).
+Start at the subsystem directory's `README.md`, which indexes the `.md` docs
+beside it. Some subsystems document their log output in-tree (e.g.
+`lib/scheduler/log_reference.md`: `SCHED` lines by level, field meanings): at the
+run's build it beats any string quoted here. Without docs, read the headers and
+source, or the `spec-explorer` skill for 3GPP behaviour (`../common/spec-map.md`).
+To find where a log line comes from, grep the source for its fixed words.
 
 ## Modifying the source
 
-Reading is the default — don't edit the source tree to understand it. The one
-exception: confirming a hypothesis that *requires* a source change (adding a unit
-test, or a temporary log line). The **first time** this comes up in a session, ask
-the user for authorization before touching anything, offering:
+Reading is the default. When confirming a hypothesis needs a change (a unit test,
+a temporary log line), the first time in a session ask the user, offering:
 
-1. **Edit the `$ANALYZE_RAN_LOG_OCUDU_PATH` checkout in place** — modify their
-   configured tree directly.
-2. **Work in a throwaway git worktree** — isolate the change at the matching build
-   revision, leaving their tree untouched.
-3. **No authorization** — don't modify; fall back to reasoning from the read-only
-   source, or leave the hypothesis unconfirmed.
+1. **Edit the `$ANALYZE_RAN_LOG_OCUDU_PATH` checkout in place.**
+2. **A throwaway git worktree** at the matching build revision.
+3. **No authorization**: reason from the read-only source, or leave the
+   hypothesis unconfirmed.
 
-Once granted, the choice holds for the rest of the session. Absent authorization,
-the tree stays **read-only**.
+The choice holds for the session; without it the tree stays read-only.

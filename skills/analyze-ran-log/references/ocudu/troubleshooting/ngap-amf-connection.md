@@ -1,41 +1,29 @@
 # Troubleshooting: NGAP / AMF connection
 
-The gNB's CU-CP failed to connect to the AMF or exchange NG Setup, or the NG
-association dropped. Nothing useful happens in a run before this succeeds, so
-this is the first thing to rule out when a run does nothing.
+The CU-CP failed to connect to the AMF or complete NG Setup, or the association
+dropped. Nothing UE-related happens before it: rule it out first when a run does
+nothing. Ladder: `../../common/procedures/ngap-setup.md`.
 
-For the **expected SCTP + NG Setup sequence**, see `../reference/ngap-setup.md`.
+Where it shows: SCTP bind/connect under `SCTP-GW`, the N2 connection result under
+`CU-CP` (the summary keys on it), the setup PDUs under `NGAP`. On stdout the
+milestone is `N2: Connection to AMF on <ip>:<port> completed` followed by
+`==== gNB started ===`.
 
-## Failure markers
+## Candidate causes → distinguishing signal
 
-| Marker | Likely cause |
+| Cause | Signal |
 |---|---|
-| `[SCTP-GW ] [W] N2: Failed to connect to <name> on [<ip>]:<port>. <cause>` (`[E]` when not retried; also on stdout) | AMF unreachable, wrong IP/port, firewall, AMF down |
-| `[NGAP    ] [I] Rx PDU: NGSetupFailure` | TAC / PLMN / slice (sst/sd) mismatch with AMF — check `cu_cp.amf.supported_tracking_areas` against AMF config |
-| No `NGSetupResponse` and SCTP connected | AMF accepted SCTP but never sent NGSetupResponse — usually a slow / wedged AMF |
-| `[CU-CP   ] [I] Reconnecting to AMF in ...` / `TNL connection establishment to AMF failed. Retrying in ...` | NG association dropped after a successful setup |
-| Whole NGAP section missing despite `cu_cp.amf.addrs` set | `ngap_level: warning` silences the trace — check `ocudu_gnb.yml` |
+| AMF unreachable, wrong address/port, AMF down | `SCTP-GW` connect failure (warning while retried, error when not; also on stdout) |
+| TAC / PLMN / slice mismatch | NGAP `NGSetupFailure`; compare `cu_cp.amf.supported_tracking_areas` with the AMF config, cause IE in `ngap.pcap` |
+| Slow or wedged AMF | SCTP up, no `NGSetupResponse` (summary anomaly) |
+| Association dropped after setup | CU-CP reconnection / TNL retry lines |
+| Not logged | `ngap_level` below info hides the NGAP section; check the YAML before concluding |
 
-## Investigation checklist
+## Investigation
 
-1. Confirm SCTP layer:
-   ```bash
-   python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/ocudu_log_search.py gnb.log --layer SCTP-GW --max-lines 20
-   ```
-2. Confirm NGAP layer is enabled and what it logged:
-   ```bash
-   python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/ocudu_log_search.py gnb.log --layer NGAP --max-lines 20
-   ```
-3. Cross-check the AMF endpoint in `ocudu_gnb.yml`:
-   ```bash
-   grep -A 6 "^cu_cp:" ocudu_gnb.yml | grep -E "addrs|port|bind_addrs"
-   ```
-4. On NGSetupFailure, inspect the cause IE in the NGAP PCAP if available
-   (handoff to the `pcap` type with `ngap.pcap`).
-5. If the AMF side is suspect, suggest checking the corresponding
-   `amarisoft-5gc-*` sibling component if present.
-
-## Cross-references
-
-- `../reference/config-format.md` — § Field reference (`cu_cp.amf.*` rows).
-- `pcap` type: `ngap.pcap` carries the NGSetup / cause IEs.
+1. `ocudu_log_search.py gnb.log --layer SCTP-GW --max-lines 20`, then
+   `--layer NGAP --max-lines 20`.
+2. AMF endpoint: `cu_cp.amf` (`addrs`, `port`, `bind_addrs`) in the YAML
+   (`../reference/config-format.md` § Field reference).
+3. On NGSetupFailure, the cause IE: `ngap.pcap` (`pcap` type).
+4. AMF side: a sibling `amarisoft-5gc-*` / `amarisoft-mme-*` component, if present.

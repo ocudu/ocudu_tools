@@ -1,47 +1,35 @@
-# Troubleshooting: RRC reestablishment (post-RLF recovery)
+# Troubleshooting: RRC reestablishment
 
-You see a `rrcReestablishmentRequest` — the UE hit Radio Link Failure (too many
-PDCCH out-of-sync, T310 expiry, RACH max attempts, integrity failure, or HO
-failure) and is trying to restore its connection. Two questions: **what caused
-the RLF**, and **did recovery succeed** (vs. rejected / fell back to full setup).
+The UE declared RLF and tries to restore its connection. Two questions: **what
+caused the RLF**, and **did recovery succeed**. Ladder and fallback:
+`../../common/procedures/reestablishment.md`.
 
-For the **expected reestablishment sequence** and the fallback-to-setup variant,
-see `../reference/reestablishment.md`.
+How it shows in OCUDU: a new PRACH and TC-RNTI, a new DU UE, an F1 initial UL RRC
+transfer whose RRC message is the reestablishment request (old C-RNTI, old pci,
+cause); CU-CP matches it to the old `ue=` context. The gNB answers on **DCCH
+(SRB1), not CCCH**, then reconfigures. Reestablishment grants run in fallback
+(`ue-fallback-scheduling-issues.md`).
 
-## Failure markers
+## Outcome → signal
 
-| Marker | Meaning |
+| Outcome | Signal |
 |---|---|
-| `CCCH DL rrcReject` after a reestablishment request | gNB refused to reestablish (max ue, mismatched IDs) |
-| `CCCH DL rrcSetup` after a reestablishment request | Fallback to full setup — UE context was lost |
-| No `rrcReestablishmentComplete` after `rrcReestablishment` | UE didn't ACK — likely radio gone; also check fallback scheduling of the DCCH grant → `ue-fallback-scheduling-issues.md` |
+| Recovered | Reestablishment complete, then reconfiguration complete |
+| Rejected (max UEs, mismatched ids) | CCCH `rrcReject` after the request |
+| Fallback to full setup (old context gone, other gNB, or `cu_cp.rrc.force_reestablishment_fallback: true`) | CCCH `rrcSetup` after the request |
+| No complete | UE did not answer: radio gone, or the DCCH grant never scheduled (fallback scheduling) |
 
-## Investigation checklist
+## RLF cause
 
-1. Find every reestablishment attempt:
-   ```bash
-   python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/ocudu_log_search.py gnb.log --pattern "rrcReestablishment" --max-lines 30
-   ```
-2. For each, capture the cause carried in the request body. The cause
-   appears as a continuation line under `rrcReestablishmentRequest`:
-   - `reconfigurationFailure` — HO command failed → see `handover-failure.md`.
-   - `handoverFailure` — explicit HO failure.
-   - `otherFailure` — generic RLF (PDCCH out-of-sync, T310, RACH max).
-3. Match old → new c-rnti via `CU-CP` log lines, then trace the original UE
-   to see what happened just before:
-   ```bash
-   python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/ocudu_log_search.py gnb.log --rnti <old_hex> --before <reest_ts> --max-lines 80
-   ```
-4. PHY/MAC view of the radio link in the seconds before the reestablishment:
-   ```bash
-   python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/ocudu_log_search.py gnb.log --layer PHY --rnti <old_hex> \
-       --after <T-2s> --before <reest_ts> --pattern "crc=KO|sr=yes" --max-lines 30
-   ```
-5. Cross-correlate with the Amarisoft UE log — the UE log emits
-   `rrc_reestablishment` SIM-Event or an internal RLF notification.
+The request's cause (continuation line, or the pcap):
+`reconfigurationFailure` / `handoverFailure` → `handover-failure.md`;
+`otherFailure` → generic RLF (out-of-sync, T310, RA max). On the gNB side, DU RLF
+detection logs one of two triggers (`../reference/log-format.md` § Non-obvious
+markers).
 
-## Cross-references
+## Investigation
 
-- `handover-failure.md` — most reestablishments in mobility tests follow a failed HO.
-- `phy-issues.md` — PHY-side radio link degradation that triggers RLF.
-- `ue-fallback-scheduling-issues.md` — the reestablishment DCCH grant is scheduled in fallback.
+1. Attempts: `--pattern rrcReestablishment --max-lines 30`.
+2. Old UE before the request: `--rnti <old> --before <request time> --max-lines 80`.
+3. Radio before it: `--layer PHY --rnti <old> --after <T-2s> --before <request time> --pattern "crc=KO|sr=yes" --max-lines 30`.
+4. UE log (`amari-ue` type): its reestablishment event and RLF reason.

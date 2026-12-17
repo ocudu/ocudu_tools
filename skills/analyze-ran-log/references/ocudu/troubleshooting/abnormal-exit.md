@@ -1,51 +1,29 @@
-# Troubleshooting: Abnormal exit
+# Troubleshooting: abnormal exit
 
-A clean exit ends with `(END)`; the shutdown lines before it and which are
-info-only: `../reference/log-format.md` § End of file. `Clean shutdown: no` in
-the summary means the log has no `(END)` (older builds: no `Workers stopped
-successfully` or `PCAP files successfully closed`).
+Clean exit = the log's closing `(END)` line; `Clean shutdown: no` in the summary
+means it is missing. Shutdown signals and their traps:
+`../reference/log-format.md` § End of file.
 
-## Likely modes
+## Candidate causes → distinguishing signal
 
-| Symptom | Mode |
+| Cause | Signal |
 |---|---|
-| No `Stopping...`; last line mid-byte or `[APP] [E] Emergency flush of the logger` | Crash (SIGSEGV / abort) or kill during the run |
-| `Stopping...` present, no `(END)` | Crash or hang during shutdown; the last lines name the stage (DU, CU-UP, CU-CP stop, PCAP close, workers when logged at info) |
-| Process killed externally with SIGKILL | Same shape as a crash — no shutdown handler ran |
-| Out-of-memory kill | dmesg / journalctl will show OOM; `ps_info_gnb.txt` may show RSS approaching the host limit |
-| Watchdog / Retina timeout | `agent-log-*.log` in the parent dir shows `SIGTERM sent to gnb` followed by no exit — Retina then `SIGKILL`ed |
+| Crash (SIGSEGV, abort) during the run | No shutdown start line; last line truncated or an `[APP] [E]` emergency flush |
+| Crash or hang during shutdown | Shutdown started, no `(END)`; the last stage lines name where it stopped |
+| External SIGKILL | Same shape as a crash: no shutdown handler ran |
+| OOM kill | Host `dmesg` / journal; `ps_info_gnb.txt` RSS near the host limit |
+| Retina timeout | `agent-log-*.log` (component dir, one level up) shows SIGTERM sent and no exit, then SIGKILL |
 
-## Investigation checklist
+## Investigation
 
-1. Look at the last lines of `gnb.log`:
-   ```bash
-   tail -n 30 gnb.log
-   ```
-2. Look for `[E]` log lines just before the end:
-   ```bash
-   python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/ocudu_log_search.py gnb.log --level E --max-lines 20
-   ```
-3. Check `agent-log-*.log` in the parent of the run dir — Retina records
-   the SUT lifecycle:
-   ```bash
-   tail -n 40 ../agent-log-*.log
-   ```
-4. Check the process snapshot:
-   ```bash
-   head -n 5 ps_info_gnb.txt    # CPU / RSS at the time it was taken
-   ```
-5. Find the shutdown stage reached, from the lines after `Stopping...`:
-   ```bash
-   python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/ocudu_log_search.py gnb.log --pattern "Stopping\.\.\.|stopped successfully|Stopping workers|Task worker .* finished" --max-lines 20
-   ```
-   Only a stage whose start line is logged and whose end line is missing shows
-   a stuck stage; lines missing because their logger is below info show nothing.
-6. If a core dump path is configured on the host, suggest the user inspect
-   it (e.g. via `coredumpctl list` on systemd hosts).
+1. `tail -n 30 gnb.log`: how it ended.
+2. Errors before the end: `ocudu_log_search.py gnb.log --level E --max-lines 20`.
+3. Retina's SUT lifecycle: `tail -n 40 ../agent-log-*.log`.
+4. `head -n 5 ps_info_gnb.txt`: CPU and RSS at snapshot time.
+5. Shutdown stage reached: search the layer stop lines after the shutdown start
+   (`--after <its time> --max-lines 40`). Only a stage whose start is logged and
+   whose end is missing is stuck; stages below info log nothing.
+6. If the host keeps core dumps, point the user at them (`coredumpctl list`).
 
-## Cross-references
-
-- `agent-log-*.log` files in the OCUDU component directory (one level up
-  from the run dir) record SIGTERM/SIGKILL from Retina.
-- `throughput-degradation.md` — if the gNB was wedged on
-  scheduler latency before the crash, the metrics rows will show it.
+Scheduler latency wedging before a crash shows in the METRICS periods
+(`throughput-degradation.md`).

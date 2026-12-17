@@ -1,150 +1,111 @@
-# Troubleshooting: UE starvation in fallback mode
+# Troubleshooting: UE starvation in fallback
 
-Use this when UEs enter fallback (post-RACH, pre-RRC-config) and their
-SRB0/SRB1/ConRes traffic drains too slowly or not at all — regardless of the
-downstream symptom. Common surface symptoms:
+UEs in fallback (post-RA, before their dedicated config is confirmed) whose
+SRB0 / SRB1 / ConRes traffic drains too slowly or not at all. Surface symptoms:
+SCHED warning that `ra-ContentionResolutionTimer` expired before the ConRes CE
+was scheduled; RRC setup or reestablishment procedure timeouts; a MAC-created UE
+that never gets a Msg4 / RRC Setup grant; `conres_timer_expired > 0` in metrics.
 
-- `[SCHED ][W] ... ra-ContentionResolutionTimer ... expired ... before ConRes CE
-  was scheduled. UE will stop being scheduled`
-- `[RRC ][W] ... "RRC Setup Procedure" timed out` / `"RRC Reestablishment ..." timed out`
-- UEs that reached `MAC UE Creation: finished successfully` but never get a Msg4
-  / RRCSetup DL grant.
-- `metrics.json` / `[METRICS]` row `conres_timer_expired > 0`.
+Root question: **why did `ue_fallback_scheduler` not get this UE's grant out in
+time?** It owns DL SRB0/SRB1 and the ConRes CE, and UL SRB1, for fallback UEs,
+on the RA / common search space (`ra_search_space_id`, typically `ss_id=1`) with
+DCI 1_0 on TC-RNTI or C-RNTI. It applies to attach, reestablishment and
+F1AP-created UEs alike.
 
-All of these share one root question: **why did the `ue_fallback_scheduler` not
-get this UE's grant out in time?** The fallback scheduler owns DL SRB0/SRB1 +
-ConRes CE and UL SRB1 for UEs still in fallback; it allocates on the **RA /
-common search space** (`ra_search_space_id`, typically `ss_id=1`) using DCI 1_0
-scrambled with TC-RNTI (ConRes/Msg4) or C-RNTI.
+Boundary: Msg4 **never emitted** → here; emitted but unanswered →
+`ue-attach-failure.md`.
 
-## Boundary vs. attach failure
+## The symptom layer is usually not the bottleneck
 
-This is the scheduler-resource playbook for when fallback grants (ConRes CE,
-Msg4/SRB0, SRB1) never get **scheduled** — it applies to attach, reestablishment,
-and F1AP-created UEs alike. It is *not* the general attach-failure doc: if Msg4
-**was** scheduled and ACKed but the UE never sent `rrcSetupComplete` (a UE-side or
-SRB1-UL problem), or the attach broke at PRACH/NGAP/security/ICS, go to
-`ue-attach-failure.md`. The dividing line for a missing `rrcSetupComplete` is
-whether a `CON_RES` DL PDU / Msg4 grant was ever emitted: **never emitted →
-here**; **emitted but unanswered → `ue-attach-failure.md`**.
+The failure shows on DL (no Msg4), but the fallback DL search space is often
+**idle** while the UE starves: the block is elsewhere (the UL ACK resource, the
+attempt budget, a state gate). Measure utilization first.
 
-## Key: the symptom layer is usually not the bottleneck layer
+## Code invariants
 
-The failure shows up on DL (no Msg4 / no ConRes), so the reflex is to look at DL
-fallback resources. But the fallback DL search space is frequently found **idle**
-while the UE starves — that idleness is the tell that the block is *elsewhere*
-(the UL ACK resource, an attempt-budget stop, or a state gate), not DL
-contention. Measure utilization first; do not assume.
+`lib/scheduler/ue_scheduling/ue_fallback_scheduler.cpp`; constants are re-tuned,
+verify at the run's build (`../source-code.md`):
 
-## Relevant code invariants (mainline)
+- **Run order per slot**: DL new-tx ConRes-only → DL retx → UL → SRB0 → SRB1. One
+  attempt counter (`max_dl_sched_attempts`, ~22) spans all of them; when hit,
+  `stop_dl_scheduling` aborts the rest of DL for the slot. Its own comment: only
+  ~1 fallback UE allocated per TDD period is guaranteed.
+- **Fallback runs before the dedicated scheduler**, but only for the current DL
+  slot's grid. The HARQ-ACK PUCCH / PUSCH lands on a **future** UL slot that
+  dedicated grants already filled in earlier slots: per-slot order loses that
+  cross-slot race.
+- **ConRes/Msg4 ACK needs a fully-UL slot**: common PUCCH
+  (`alloc_common_harq_ack`) is accepted only where `is_fully_ul_enabled`; a TDD
+  special slot's UL symbols do not count.
+- **Fallback k1 is capped** to `[min_k1 .. 7]` (`dci_1_0_k1_values`); dedicated k1
+  is not, so dedicated ACKs reach and pre-fill the same UL slots from further back.
+- **Timer**: `ra-ContentionResolutionTimer` (`ra_con_res_timer`, subframes) runs
+  from `msg3_rx_slot`; on expiry `handle_conres_expiry` deactivates the UE.
 
-Generalisable facts about `lib/scheduler/ue_scheduling/ue_fallback_scheduler.cpp`
-that drive attribution (constants may be re-tuned; verify against the run's
-build commit):
+## Candidate causes → distinguishing signal
 
-- **Run order per slot** (`run_slot`): DL new-tx `conres_only` → DL retx →
-  UL new/retx → `srb0` → `srb1`. A shared per-slot attempt counter
-  (`max_dl_sched_attempts`, impl-defined ~22) spans **all** of these; when it is
-  hit, `stop_dl_scheduling` aborts the rest of DL for that slot. Its own comment
-  notes it only guarantees ~1 fallback UE allocated per TDD period.
-- **The fallback scheduler runs before the slice/dedicated scheduler**
-  (`ue_scheduler_impl.cpp`), but that only protects the **current** DL slot's
-  grid. A HARQ-ACK PUCCH or PUSCH is booked on a **future** UL slot that the
-  dedicated scheduler already filled in earlier slot iterations — per-slot
-  ordering does not win that cross-slot race.
-- **ConRes/Msg4 ACK uses common PUCCH and needs a fully-UL slot.** For a UE whose
-  dedicated config is not yet confirmed, the ACK goes on common PUCCH
-  (`alloc_common_harq_ack`) and `allocate_ue_fallback_pucch` only accepts a slot
-  where `is_fully_ul_enabled` is true — a TDD *special* slot's UL symbols do not
-  count.
-- **Fallback k1 is capped**: candidates are `[min_k1 .. 7]` (`dci_1_0_k1_values`).
-  The dedicated scheduler has no such cap and uses much larger k1. So a fallback
-  UE can only reach full-UL slots that lie within 7 slots, using specific k1s,
-  while dedicated ACKs reach (and pre-fill) those same UL slots from further back.
-- **Timer**: `ra-ContentionResolutionTimer` (`ra_con_res_timer`, in subframes) is
-  measured from `msg3_rx_slot`; on expiry `handle_conres_expiry` deactivates the
-  UE.
-
-## Candidate root causes → the signal that attributes each
-
-| Candidate cause | Confirming signal |
+| Cause | Signal |
 |---|---|
-| **UL ACK-slot funneling** — UL-scarce TDD (few `nof_ul_slots`) + a high `min_k1`/`min_k2` floor forces all HARQ-ACK/PUSCH onto one slot position; that slot's PUCCH/RBs (incl. the band-edge common-PUCCH region) deplete, so the ConRes common PUCCH cannot be placed | Fallback DL search space idle while DL grid has room; PUCCH+PUSCH occupancy concentrated on one slot-position-mod-period; special slot's UL symbols unused; fallback grants absent from DL positions whose `[min_k1..7]` window reaches no full-UL slot |
-| **Bursty simultaneous RACH** — many UEs on the same PRACH occasion enter fallback together and exceed the ~1-UE/period fallback throughput | `msg3 rx at slot=X` clustering (multiple UEs same slot); `conres_timer_expired` arrives in bursts aligned to those slots |
-| **Attempt-budget / failure storm** — `max_dl_sched_attempts` exhausted by repeated failed ConRes/retx allocs → `stop_dl_scheduling` aborts the remaining DL (retx, SRB0, SRB1) for that slot | Non-trivial fallback DL **retx** volume (`newtx=false` on the RA search space); or successes ≈1/slot then nothing (budget hit) |
-| **DL common PDCCH/PDSCH contention** — CORESET0 / common SS crowded | `failed_common_dl_pdcch > 0` in metrics (if `0`, DL common PDCCH is *not* the cause); DL grid genuinely full on the fallback slots |
-| **ConRes/C-RNTI CE never pending** — state gate (F1AP-created vs UL-CCCH UE; C-RNTI CE vs UE-ConRes-ID CE) | UE never appears in any RA-search-space DL grant and no `conres` scheduling attempt; check the pcell conres state / `is_con_res_id_pending` path |
+| **UL ACK-slot funneling**: UL-scarce TDD plus a high `min_k1`/`min_k2` puts all HARQ-ACK/PUSCH on one slot position; its PUCCH (incl. the band-edge common PUCCH) depletes | Fallback SS idle while the DL grid has room; PUCCH/PUSCH concentrated on one slot position mod period; special-slot UL unused; no fallback grants on DL positions whose `[min_k1..7]` window reaches no full-UL slot |
+| **Bursty RA**: many UEs on one PRACH occasion exceed ~1 fallback UE per period | Several UEs with the same Msg3 rx slot; ConRes expiries in bursts aligned to those slots |
+| **Attempt budget exhausted** by failed ConRes / retx allocations | Non-trivial fallback DL retx (`newtx=false` on the RA SS); ~1 success per slot then nothing |
+| **DL common PDCCH/PDSCH contention** | `failed_common_dl_pdcch > 0` (if 0, not this cause); DL grid full on fallback slots |
+| **ConRes / C-RNTI CE never pending** (state gate: F1AP-created vs UL-CCCH UE; C-RNTI CE vs UE ConRes id CE) | UE in no RA-SS DL grant and no ConRes attempt; check the pcell ConRes state, `is_con_res_id_pending` |
 
-## Investigation checklist
+## Investigation
 
-1. **Utilization first.** Is the RA/common search space actually busy? If DL has
-   free capacity but fallback grants are sparse, this is *not* DL contention —
-   pivot to the UL/ACK and budget causes.
-   ```bash
-   # DL grants by search space (ss_id of the RA search space vs dedicated)
-   grep -oE "DL: [^,]*ss_id=[0-9]+" gnb.log | grep -oE "ss_id=[0-9]+" | sort | uniq -c
-   ```
-2. **Rule out DL common PDCCH / retx.** Check `failed_common_dl_pdcch` in
-   `[METRICS]`; count fallback retx on the RA SS:
-   ```bash
-   grep -oE "DL: [^,]*ss_id=<RA_SS> [^,]*newtx=(true|false)" gnb.log \
-     | grep -oE "newtx=(true|false)" | sort | uniq -c
-   ```
-3. **UL funneling — the decisive histograms.** Bucket by slot-position modulo the
-   TDD period (`dl_ul_tx_period`). If all PUCCH/PUSCH sit on one position and
-   fallback grants avoid whole DL positions, the `min_k1`/`min_k2` floor ×
-   UL-scarce TDD is funneling the ACK resource. Set `PERIOD` and `RA_SS`:
+Needs the SCHED `Slot decisions` lines (`mac_level` info or debug). Their entry
+format differs by level and build: at info, compact entries on the header line
+(`DL: ... ss_id= ... k1= ... newtx=`); at debug, one entry per continuation line,
+`ss_id` on the DL PDCCH line and `k1` on the PDSCH line. The OCUDU tree at the
+run's build documents it (`../source-code.md` § How to navigate). With
+schedtrace, grants carry the same data in a stable format (`../query.md`).
+
+1. **Utilization**: DL grants per search space (both forms),
+   `grep -oE "DL(: | PDCCH: )[^,]*ss_id=[0-9]+" gnb.log | grep -oE "ss_id=[0-9]+" | sort | uniq -c`.
+   DL room with sparse fallback grants ⇒ not DL contention.
+2. **DL common PDCCH, retx**: `failed_common_dl_pdcch` in METRICS; fallback retx
+   on the RA SS (`newtx=false`, or `rv`≠0 / `nrtx`>0 on the PDSCH entry).
+3. **UL funneling, the decisive histograms**: PUCCHs per slot position mod the
+   TDD period, and fallback DL grants per (slot position, k1); handles both
+   forms. Set `PERIOD` (`dl_ul_tx_period`) and `RA_SS`:
    ```bash
    python3 - gnb.log <<'PY'
    import re,sys
    from collections import Counter
-   PERIOD=5; RA_SS='1'          # dl_ul_tx_period; RA search-space id
-   pucch=Counter(); pos_k1=Counter()
+   PERIOD=5; RA_SS='1'
+   pucch=Counter(); pos_k1=Counter(); pos=-1; ss=None
    for ln in open(sys.argv[1],errors='replace'):
-       if 'Slot decisions' not in ln: continue
-       m=re.search(r'\[\s*\d+\.(\d+)\].*?\(\d+ PDSCHs, \d+ PUSCHs, (\d+) PUCCHs\)',ln)
-       if m: pucch[int(m.group(1))%PERIOD]+=int(m.group(2))
-       p=re.search(r'\[\s*\d+\.(\d+)\]',ln); pos=int(p.group(1))%PERIOD if p else -1
-       for g in re.findall(rf'DL: [^,]*ss_id={RA_SS}[^,]*',ln):
-           k=re.search(r'k1=(\d+)',g); pos_k1[(pos,k.group(1) if k else '?')]+=1
-   print("PUCCHs summed by slot-pos mod period:", dict(sorted(pucch.items())))
-   print("fallback DL grants by (slot-pos, k1):")
-   for k in sorted(pos_k1): print(" ",k,pos_k1[k])
+       if 'Slot decisions' in ln:
+           p=re.search(r'\[\s*\d+\.(\d+)\]',ln); pos=int(p.group(1))%PERIOD if p else -1
+           m=re.search(r'(\d+) PUCCHs?\b',ln); pucch[pos]+=int(m.group(1)) if m else 0
+           for g in re.findall(rf'DL: [^,]*ss_id={RA_SS}\b[^,]*',ln):
+               k=re.search(r'k1=(\d+)',g); pos_k1[(pos,k.group(1) if k else '?')]+=1
+       elif ln[:1].isdigit(): pos=-1
+       elif pos>=0 and 'DL PDCCH' in ln:
+           m=re.search(r'ss_id=(\d+)',ln); ss=m.group(1) if m else None
+       elif pos>=0 and 'PDSCH' in ln and ss==RA_SS:
+           k=re.search(r'k1=(\d+)',ln); pos_k1[(pos,k.group(1) if k else '?')]+=1; ss=None
+   print("PUCCHs by slot-pos mod period:", dict(sorted(pucch.items())))
+   print("fallback DL grants by (slot-pos, k1):", dict(sorted(pos_k1.items())))
    PY
    ```
-   Cross-check the TDD layout in `ocudu_gnb.yml` (`tdd_ul_dl_cfg`:
-   `dl_ul_tx_period`, `nof_dl_slots`, `nof_ul_slots`, `nof_dl_symbols`,
-   `nof_ul_symbols`) and the `min_k1`/`min_k2` in effect. A DL position `p` can
-   host a fallback ConRes only if some `k1∈[min_k1..7]` makes `(p+k1) mod period`
-   a fully-UL slot.
-4. **Dedicated k1/k2 spread.** High dedicated k1 (well past 7) means dedicated
-   ACKs pre-book the sparse UL slots from many prior slots, ahead of the
-   fallback scheduler's reach:
-   ```bash
-   grep -oE "DL: [^,]*ss_id=<DED_SS>[^,]*k1=[0-9]+" gnb.log \
-     | grep -oE "k1=[0-9]+" | sort | uniq -c
-   ```
-5. **Burstiness.** `grep -oE "msg3 rx at slot=[0-9.]+" gnb.log | sort | uniq -c`
-   — several UEs sharing one Msg3 slot that all expire together points at
-   throughput vs. arrival rate, not a single UE's bad luck.
+   With `tdd_ul_dl_cfg` (`dl_ul_tx_period`, `nof_dl_slots`, `nof_ul_slots`,
+   symbols) and the `min_k1`/`min_k2` in effect: a DL position `p` can host a
+   fallback ConRes only if some `k1 ∈ [min_k1..7]` makes `(p+k1) mod period` a
+   fully-UL slot.
+4. **Dedicated k1 spread**: k1 counts of dedicated-SS grants; k1 well past 7
+   means dedicated ACKs pre-book the sparse UL slots.
+5. **Burstiness**: Msg3 rx slots per UE (the ConRes-expiry warning, or the Msg3
+   grant's slot plus `msg3_delay`); several UEs per slot expiring together ⇒
+   arrival rate vs throughput.
 
 ## Mitigation directions (report, don't apply)
 
-- **Lower `min_k1`/`min_k2`** so nearer UL opportunities (and a special slot's UL
-  symbols, for short PUCCH/PUSCH formats) can be used — un-funnels the one UL
-  slot, unlocks DL positions the fallback scheduler otherwise cannot ACK from,
-  and shortens ACK latency.
-- **Widen UL** (TDD ratio / `nof_ul_slots`) or the common-PUCCH resource pool —
-  the root scarcity is UL when the funnel signal is present.
-- **Scheduler** (code): don't let a PUCCH-side (UL) allocation failure consume the
-  DL attempt budget / abort the ConRes pass; prioritise ConRes over other UEs'
-  retx/SRB1.
+- Lower `min_k1`/`min_k2`: nearer UL opportunities (special-slot UL symbols for
+  short formats) un-funnel the UL slot and unlock DL positions.
+- Widen UL (TDD ratio, `nof_ul_slots`) or the common PUCCH pool.
+- Scheduler code: a UL allocation failure should not consume the DL attempt
+  budget or abort the ConRes pass; prioritise ConRes over other UEs' retx/SRB1.
 
-## Cross-references
-
-- `throughput-degradation.md` — steady-state DL/UL throughput and late HARQs.
-- `../reference/ue-attach.md` — expected attach/ConRes/Msg4 sequence.
-- `../reference/reestablishment.md` — reestablishment uses C-RNTI-based contention.
-- `ue-attach-failure.md` — attach broke somewhere other than fallback scheduling.
-- Correlate with the UE side (`amari-ue` type) to confirm the UE actually
-  transmitted Msg3 / listened for Msg4.
+UE side (`amari-ue` type) confirms the UE sent Msg3 and listened for Msg4.

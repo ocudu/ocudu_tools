@@ -1,60 +1,29 @@
 # Troubleshooting: handover failure
 
-A handover was triggered but did not complete — no `rrcReconfigurationComplete`
-on the target, or an RLF / reestablishment after `reconfigurationWithSync`.
+A handover was triggered but did not complete: no RRC reconfiguration complete
+on the target, or RLF / reestablishment after the handover command. How each
+flavour shows, levels and the Retina test names: `../reference/handover.md`.
 
-For the **expected sequences** (intra-gNB inter-cell and inter-gNB), the Retina
-test catalogue, and the scheduler-only visibility notes, see
-`../reference/handover.md`.
+## Candidate causes → distinguishing signal
 
-## Failure markers
-
-| Marker | Likely cause |
+| Cause | Signal |
 |---|---|
-| HO command sent but no `rrcReconfigurationComplete` (target side) | UE failed RACH on the target / RLF |
-| `rrcReestablishmentRequest` shortly after HO command | Failed sync → falling back to reestablishment (see `reestablishment.md`) |
-| `Late DL/UL HARQs` spike on the target around HO time | Target cell radio conditions / TA outdated |
-| HO command never sent though `trigger_handover_from_measurements: true` and meas report received | Measurement event A3 threshold not met, or no neighbour cell config |
+| UE failed RA on the target | No PRACH from the UE on the target pci after the command; UE log shows the target RACH failing |
+| Sync failure, fallback to reestablishment | Reestablishment request shortly after the command, cause `reconfigurationFailure` or `handoverFailure` (`reestablishment.md`) |
+| Target radio / stale TA | Late HARQs or KOs on the target pci around the handover time |
+| Command never sent | Measurement reports arrive but no trigger: A3 threshold not met or no neighbour configured (`cu_cp.mobility.trigger_handover_from_measurements`) |
 
-## Investigation checklist
+## Investigation
 
-1. Are RRC/CU layers visible? Check log levels (a layer without its own key takes `all_level`):
-   ```bash
-   grep -E "all_level|rrc_level|cu_level" ocudu_*.yml
-   ```
-   If RRC and CU resolve to `warning`, skip directly to step 4 (pcap) — the gNB log alone
-   won't show the HO command body.
-2. Count handovers completed (info; intra-CU by the target routine, NGAP by
-   the target's `HandoverNotify`) and attempted (NGAP `HandoverRequired` on
-   the source):
-   ```bash
-   python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/ocudu_log_search.py gnb.log --layer CU-CP --pattern 'Handover Target Routine" finished' --count
-   python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/ocudu_log_search.py gnb.log --layer NGAP --pattern 'Tx PDU.*HandoverNotify' --count
-   python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/ocudu_log_search.py gnb.log --layer NGAP --pattern 'Tx PDU.*HandoverRequired' --count
-   ```
-   Intra-CU triggers minus target finishes = intra-CU HOs that did not complete:
-   ```bash
-   python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/ocudu_log_search.py gnb.log --layer CU-CP --pattern 'Trigger intra-CU' --count
-   ```
-   `reconfigurationWithSync` (`--layer RRC --pattern reconfigurationWithSync`)
-   is in RRC bodies at `rrc_level: debug` only.
-3. Per-UE HO timeline (info):
-   ```bash
-   python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/ocudu_log_search.py gnb.log --pattern 'Trigger .*handover|Handover.*(Routine|Procedure)' --max-lines 30
-   ```
-4. Use the F1AP/NGAP PCAP for the HO command body — handoff to the `pcap` type:
-   - F1AP HO trace: UEContextModificationRequest with `reconfigurationWithSync`.
-   - NGAP HO trace (inter-gNB): HandoverRequired / HandoverCommand.
-5. If scheduler events show ue_reconf without RRC trace, infer the HO from the
-   target cell's PRACH on a new pci:
-   ```bash
-   python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/ocudu_log_search.py gnb.log --layer SCHED --pattern "prach\(" --max-lines 30
-   ```
-6. Cross-correlate with the Amarisoft UE log (the `amari-ue` type) — the
-   UE log makes it obvious whether the UE acquired the target cell, sent the
-   reconfigComplete, or fell into RLF.
-
-## Cross-references
-
-- `reestablishment.md` — HO failure usually surfaces as a reestablishment.
-- `pcap` type: F1AP / NGAP / RRC handover messages.
+1. Levels: if RRC and CU resolve to `warning`, go to step 4.
+2. Attempted vs completed: the summary counts completions. Intra-CU: CU-CP
+   triggers minus target-routine finishes = handovers not completed
+   (`--layer CU-CP --pattern 'Trigger intra-CU' --count` against
+   `--pattern 'Handover Target Routine' --count`). Inter-gNB: NGAP
+   `HandoverRequired` on the source vs `HandoverNotify` on the target.
+3. Per-UE timeline: `--pattern 'handover' --ue <N>` (CU-CP and NGAP).
+4. Without RRC lines: the command body is in `f1ap.pcap` (UE context
+   modification with `reconfigurationWithSync`) or `ngap.pcap` (`pcap` type);
+   infer the handover from SCHED PRACH on a new pci and `ue_reconf` events.
+5. The UE log (`amari-ue` type) settles whether the UE acquired the target, sent
+   the complete, or declared RLF.

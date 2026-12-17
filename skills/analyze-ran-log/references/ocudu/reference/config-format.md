@@ -1,31 +1,15 @@
-# OCUDU YAML Config Reference
+# OCUDU YAML config
 
-## File: ocudu_gnb.yml
-
-The config file the OCUDU gNB was started with, concatenated from Retina
-templates (§ Multi-document gotcha).
-
-This is what the user sees on disk — it is the **input**, not the effective
-config. The effective config (with defaults filled in) is echoed at the top of
-`gnb.log` under the `[CONFIG  ] [D] gNB input configuration (all values):` block.
-
-### Reading shortcut
+`ocudu_gnb.yml` (or `<app>-config.yml`): the config the binary was started with,
+concatenated from Retina templates. It is the **input**; the effective config,
+defaults included, is the CONFIG echo in `gnb.log`
+(`log-format.md` § Head of file). For "what was X set to", check both:
 
 ```bash
-ls -lh ocudu_gnb.yml
-wc -l ocudu_gnb.yml
-cat ocudu_gnb.yml      # 100–200 lines, safe to read in full
+grep -nE "^[ -]*X:" ocudu_gnb.yml                          # supplied
+awk '/\[CONFIG *\]/ && /configuration/ {f=1; next} f && /^[0-9]{4}-/ {exit} f' gnb.log \
+  | grep -nE "^[ -]*X:"                                     # effective: the untimestamped echo
 ```
-
-When the user asks "what was X set to", search both the YAML (what was
-requested) and the CONFIG echo (what was effective):
-
-```bash
-grep -nE "^[ ]*X:" ocudu_gnb.yml          # user-supplied
-sed -n '2,/Worker pool/p' gnb.log | grep -nE "^[ ]*X:"   # effective
-```
-
----
 
 ## Sections
 
@@ -48,10 +32,7 @@ The Retina template typically stitches these blocks (in order):
 8. **AMF address block** — second `cu_cp.amf` with `addrs`/`port`/`bind_addrs`.
 9. **Remote control** — `remote_control.enabled`, `bind_addr`.
 
-When two blocks set the same key, the **last one wins**. The classic gotcha
-is `log.all_level`: the baseline block sets it to `warning`, then the
-per-test block resets it to `info`. To know what actually applied, look at
-the `[CONFIG  ] [D]` echo at the top of `gnb.log`.
+Repeated keys: § Multi-document gotcha.
 
 ---
 
@@ -70,7 +51,7 @@ the `[CONFIG  ] [D]` echo at the top of `gnb.log`.
 | `log.phy_level: info` | info | PDCCH/PDSCH/PUCCH/PUSCH per-slot lines (very chatty) |
 | `log.sec_level: info` | warning | Logs K_gNB and derived keys (often blank when `hex_max_size: 0`) |
 | `log.hex_max_size: N` | 0 | Bytes of hex dump shown per PDU; 0 = none, 32 = trimmed, large = full |
-| `log.config_level: debug` | info | Includes the giant `[CONFIG  ] [D] gNB input configuration` echo |
+| `log.config_level: debug` | info | Includes the CONFIG echo (several hundred lines) |
 | `metrics.enable_log: true` | false | Emits `[METRICS]` rows in `gnb.log` |
 | `metrics.enable_json: true` | false | Writes `metrics.json` |
 | `metrics.autostart_stdout_metrics: true` | false | Prints the metrics table in `stdout.log` |
@@ -130,27 +111,16 @@ document and **later keys override earlier ones**. This means:
   the last wins (e.g. `all_level: info` then `all_level: warning`).
 - Tools like `yq '.log'` will silently return only the **last** `log:` map.
 
-If you need merged-view, parse the file as raw YAML with PyYAML's loader and
-expect duplicate-key warnings — or just read the file top-to-bottom and apply
-overrides in order.
+The classic case is `log.all_level`: the baseline block sets `warning`, a
+per-test block resets `info`. For a merged view read top to bottom applying
+overrides, or check the CONFIG echo.
 
 ---
 
 ## Quick checks
 
 ```bash
-# What layers will produce traces?
-grep -E "^\s*(all_level|rrc_level|ngap_level|f1ap_level|e1ap_level|pdcp_level|mac_level|phy_level|sec_level|config_level|hex_max_size):" ocudu_gnb.yml
-
-# Cell parameters at a glance
-grep -A 20 "^cell_cfg:" ocudu_gnb.yml | head -25
-
-# AMF endpoint
-grep -A 5 "^cu_cp:" ocudu_gnb.yml | grep -E "addrs|port|bind_addrs"
-
-# Radio config
-grep -A 10 "^ru_sdr:" ocudu_gnb.yml
-
-# Which PCAPs were enabled?
-grep -E "_enable: true" ocudu_gnb.yml
+grep -E "^\s*(all_level|[a-z0-9]+_level|hex_max_size):" ocudu_gnb.yml   # which layers log
+grep -A 20 "^cell_cfg:" ocudu_gnb.yml | head -25                       # cell
+grep -E "_enable: true" ocudu_gnb.yml                                  # PCAPs
 ```

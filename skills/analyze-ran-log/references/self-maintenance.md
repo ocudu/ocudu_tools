@@ -21,6 +21,13 @@ ordinary analysis it is not needed.
 
 Before editing, classify what you learned:
 
+0. **Is it worth persisting?** Only a script fix or feature, a gotcha or
+   non-obvious semantics, or an efficiency rule. Skip what the agent derives
+   cheaply from the log, the OCUDU source or the specs. The OCUDU app logs
+   (`gnb.log`, `du.log`, `cu*.log`) change across versions: literal matching goes into a script with a test, where
+   breakage is visible; a doc names the layer or procedure instead of quoting the
+   line, unless the line is stable and essential. Stable or structured artifacts
+   (OCUDU stdout and yml config, Amarisoft, VIAVI, pcaps, schedtrace) may be quoted.
 1. **Is it general, or just this run's verdict?** Only write reusable guidance —
    *candidate causes and how to attribute them*, mechanisms, and the observable
    log signal to measure each. Do **not** write the conclusion from the specific
@@ -41,15 +48,15 @@ Before editing, classify what you learned:
    Code-derived constants (fixed slot windows, timeout values, message names) are
    fine because they generalise.
 
-If item 1 fails, or item 3 or 4 applies, do not edit the skill.
+If item 0 or 1 fails, or item 3 or 4 applies, do not edit the skill.
 
 ## Step 2 — where it goes
 
 - **Single-artifact learning** → the routing table in
-  `references/<type>/self-maintenance.md` names the exact file and section for a
-  new grep/tshark recipe, log marker, config field, failure signature, etc.
-  Observation-surface detail (a log line, a tshark filter, a UE marker) stays in
-  the type subtree even if it observes a shared procedure. Within a type, the
+  `references/<type>/self-maintenance.md` names the exact file and section.
+  Observation-surface detail (a tshark filter, a UE marker, how a gNB layer
+  shows a procedure) stays in the type subtree even if it observes a shared
+  procedure. Within a type, the
   three activity slots take: a summary-script field or summary-block row →
   `overview.md`; a search flag or question→command row → `query.md`; a
   symptom→playbook dispatch row or a type-specific check → `investigate.md`.

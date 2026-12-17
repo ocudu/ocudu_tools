@@ -1,73 +1,55 @@
 # Troubleshooting: UE attach failure
 
-The UE never completes RRC connection + Initial Context Setup — no `UE created`,
-no `rrcSetupComplete`, or the `"Initial Context Setup Routine"` never reaches
-`finished successfully`.
+The UE never completes RRC connection and Initial Context Setup (ICS). Ladder:
+`../../common/procedures/ue-attach.md`. Find the last phase that happened, then
+the first that didn't.
 
-For the **expected message sequence** (the 31 steps this walks against), see
-`../reference/ue-attach.md`. This doc is the failure dispatch: find the last step
-that happened, then the first that didn't.
+How the phases show in OCUDU: SCHED PRACH, RAR and Msg3 grant (scoped by RNTI;
+`ue=8192` before a DU index), MAC Msg3 subPDUs and `MAC UE Creation`, MAC DL PDU
+with the `CON_RES` CE (Msg4), `CU-CP-F1` initial UL RRC transfer, `CU-CP`
+`UE created`, RRC setup messages, NGAP initial UE message and NAS transfers,
+NGAP ICS request, `CU-CP` ICS routine started → finished, NGAP ICS response.
+Security mode, capability enquiry, F1 UE context setup and the E1 bearer
+exchange (`no-user-plane.md`) run inside the ICS routine.
 
-## Boundary vs. fallback scheduling
+## Boundary with fallback scheduling
 
-A missing `rrcSetupComplete` has two distinct causes — split on whether Msg4 was
-ever emitted:
+A missing RRC setup complete splits on whether Msg4 was ever emitted: no
+`CON_RES` DL PDU and the ConRes timer expires → `ue-fallback-scheduling-issues.md`;
+Msg4 scheduled and ACKed but no reply, or a break elsewhere → here.
 
-- **MSG4 / ConRes never *scheduled*** (no `CON_RES` DL PDU; `ra-ContentionResolutionTimer`
-  expires) → the fallback scheduler never got the grant out → **not here**, go to
-  `ue-fallback-scheduling-issues.md`.
-- **MSG4 was scheduled + ACKed but the UE never replied**, or the attach broke at
-  PRACH / NGAP-auth / security / ICS → **this doc**.
+## Candidate causes → distinguishing signal
 
-## Failure markers
-
-| Where it fails | Marker | Likely cause |
+| Last phase seen | Candidate cause | Signal |
 |---|---|---|
-| Before step 1 | PRACH not detected at all | UE TX power / SSB alignment / wrong `prach_config_index` → `phy-issues.md` |
-| Step 1 → 6 | MSG3 doesn't decode (`crc=KO` on PUSCH for that rnti) | Power / timing / wrong MSG3 grant params → `phy-issues.md` |
-| Step 6 missing (MSG4/ConRes never scheduled) | UE created but no `CON_RES` DL PDU; `ra-ContentionResolutionTimer` expires | Fallback scheduling → `ue-fallback-scheduling-issues.md` |
-| Step 8 missing | `InitialULRRCMessageTransfer` arrived but `UE created` not logged | CU-CP rejected the UE — check warnings; could be `max_nof_ues` hit |
-| Step 11 missing (but Msg4 was sent) | `rrcSetupComplete` never seen | UE didn't decode/ACK Msg4, or NAS PDU encoding failed (UE/UL side) |
-| Step 11 missing, **2-step RA** (`MsgB: ... tbs=12` in `[SCHED]`, not a 4-step `RAR`) | UE ACKed MsgB/successRAR (PUCCH `ack=1`) but the follow-up PDSCH under the new `c-rnti` (carrying `RRCSetup`) is HARQ-retransmitted and discarded, never ACKed | See `../../common/procedures/random-access.md` § 2-step RA type before concluding anything — `S=0` (successRAR without piggybacked RRC) is a spec-legal MsgB format, **not** itself the bug; check whether the UE/test-rig resumes PDCCH monitoring under the fresh C-RNTI (UE/test-rig-side candidate) vs. the gNB's search-space config for that C-RNTI (gNB-side candidate) |
-| Step 15 missing | NAS exchange stalls between RRC and `InitialContextSetupRequest` | AMF auth failure (check `amf_ue` ID transition), 5GC issue |
-| Step 30 missing | `"Initial Context Setup Routine"` logged `initialized` but never `finished successfully` | UE didn't reply to securityMode / Reconfiguration; or bearer setup failed in E1AP → `no-user-plane.md` |
-| Step 31 then immediate UEContextRelease from AMF | NAS rejected the request | Check `cause` IE in `UEContextReleaseCommand` → `ue-release-issues.md` |
+| None | PRACH not detected: UE power, SSB alignment, `prach_config_index` | `phy-issues.md` |
+| PRACH | Msg3 not decoded: power, timing, grant | PUSCH `crc=KO` on the TC-RNTI, `msg3_nok` |
+| MAC UE created | Msg4 never scheduled | `ue-fallback-scheduling-issues.md` |
+| F1 initial UL RRC transfer | CU-CP rejected the UE (e.g. `max_nof_ues`) | no CU-CP `UE created`; warnings |
+| Msg4 sent | UE did not decode/ACK Msg4, or UL side failed | no RRC setup complete; UE log |
+| 2-step RA MsgB | UE ACKed a successRAR-only MsgB (`tbs=12`, PUCCH `ack=1`), but the following PDSCH under the new C-RNTI (carrying RRC Setup) retransmits and is never ACKed | `S=0` is spec-legal (`../../common/procedures/random-access.md` § 2-step RA type), not the bug. Candidates: UE / test rig not monitoring PDCCH under the fresh C-RNTI vs the gNB search-space config for it |
+| RRC setup complete | NAS stalls: AMF authentication, 5GC | no ICS request; `amf_ue` id never assigned |
+| ICS routine started | UE did not answer security mode / reconfiguration, or E1 bearer setup failed | routine not finished; `no-user-plane.md` |
+| ICS response | AMF released at once: NAS rejected | release command right after; cause IE (`ue-release-issues.md`) |
 
-## Investigation checklist
+## Investigation
 
-1. Did PRACH happen?
-   ```bash
-   python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/ocudu_log_search.py gnb.log --layer SCHED --pattern "prach\(" --count
-   ```
-2. Did the UE get a C-RNTI?
-   ```bash
-   python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/ocudu_log_search.py gnb.log --pattern "UE created" --max-lines 20
-   ```
-3. Did rrcSetupComplete arrive?
-   ```bash
-   python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/ocudu_log_search.py gnb.log --pattern "rrcSetupComplete" --max-lines 10
-   ```
-4. Was Initial Context Setup acknowledged?
-   ```bash
-   python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/ocudu_log_search.py gnb.log --pattern '"Initial Context Setup Routine"' --max-lines 20
-   ```
-5. If a specific UE failed, scope everything by `c-rnti` and look at the gap:
-   ```bash
-   python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/ocudu_log_search.py gnb.log --rnti <hex> --max-lines 200
-   ```
-6. Cross-correlate with the Amarisoft UE log via the `amari-ue` type — the
-   UE log shows whether the UE actually decoded MSG4, whether it sent
-   Reconfiguration Complete, and whether NAS Auth Response went out.
+1. PRACH: summary count, or `--layer SCHED --pattern prach --count`.
+2. UE creation: `--layer CU-CP --pattern "UE created" --max-lines 20`.
+3. RRC setup complete: `--layer RRC --pattern rrcSetupComplete --max-lines 10`.
+4. ICS: `--layer CU-CP --pattern "Initial Context Setup" --max-lines 20`.
+5. One UE's gap: `--rnti <hex> --max-lines 200`.
+6. UE log (`amari-ue` type): whether it decoded Msg4, sent the reconfiguration
+   complete, answered NAS authentication.
 
-## Multi-UE specifics
+## Multi-UE: which UEs missed ICS
 
-When `Initial Context Setup OK : K/N` shows K < N, the gap is the most
-useful single signal. Find which UEs missed it, one `<setup ts> ue=N` line per
-RRCSetupComplete (RRC, info or debug) whose CU-CP `ue=N` got another
-RRCSetupComplete, or the log ended, before its ICS finished. UEs of a handover,
-reestablishment or resume run no ICS, so the anchor is the RRC setup, not
-`UE created`; `ue=` indexes are reused, so compare per setup, not per index; a
-completion without a setup in the log is of a UE set up before the log start:
+When the summary's `Initial Context Setup OK: K/N` has K < N, list each RRC
+setup complete (`<time> ue=N`) whose CU-CP `ue=N` got another setup complete, or
+the log ended, before its ICS finished. Anchor on the RRC setup, not
+`UE created`: handover, reestablishment and resume UEs run no ICS. `ue=` is
+reused, so compare per setup. `ocudu_log_search.py` stops at `--max-lines`, so
+use a raw grep:
 
 ```bash
 C="${CLAUDE_CODE_TMPDIR:-/tmp}/claude-skills-${CLAUDE_CODE_SESSION_ID}"; mkdir -p "$C"
@@ -78,13 +60,5 @@ LC_ALL=C grep -aE '\[RRC +\] \[[ID]\] ue=[0-9]+ c-rnti=0x[0-9a-fA-F]+: (Rx (SRB[
 wc -l < "$C/ocudu-missed-ics.txt"
 ```
 
-Do not build this from `ocudu_log_search.py`: it stops at its `--max-lines` cap
-(default 200) and prints its `... N more` note to stdout.
-
-## Cross-references
-
-- `ue-fallback-scheduling-issues.md` — MSG4/ConRes never scheduled (step 6).
-- `no-user-plane.md` — attach reached RRC but DRBs/data never came up.
-- `phy-issues.md` — PRACH / MSG3 radio-side failures.
-- `../../common/procedures/random-access.md` § 2-step RA type — MsgA/MsgB ladder
-  and the two spec-legal MsgB formats.
+The patterns are version-dependent: if it finds nothing while the summary shows
+a gap, loosen them against the log.
