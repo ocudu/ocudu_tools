@@ -35,12 +35,7 @@ the DU side. `ue=` indexes are reused by the next UE.
 1. Triggers: `--pattern UEContextReleaseCommand --max-lines 20`.
 2. Completions: `--layer CU-CP --pattern "UE Removal Routine" --count`.
 3. UEs never released (creations > removals at a clean shutdown): each CU-CP
-   creation (`<time> ue=N`) whose `ue=N` was created again, or the log ended,
-   before its removal finished. Anchor on `CU-CP` (CU-UP also logs `UE created`);
-   patterns are version-dependent hints:
-   ```bash
-   LC_ALL=C grep -aE '\[CU-CP +\] \[I\] ue=[0-9]+( c-rnti=0x[0-9a-f]+: UE created|: "UE Removal Routine" finished)' gnb.log \
-     | awk '{ match($0, /ue=[0-9]+/); u = substr($0, RSTART, RLENGTH) }
-            /UE created/ { if (u in p) print p[u]; p[u] = $1 " " u; next }
-            { delete p[u] } END { for (u in p) print p[u] }' | sort
-   ```
+   creation whose `ue=N` was created again, or the log ended, before its
+   removal finished, complete (no `--max-lines` cap):
+   `ocudu_log_search.py gnb.log --unpaired release`.
+   Empty despite the gap: the log strings drifted from the script's; grep looser.

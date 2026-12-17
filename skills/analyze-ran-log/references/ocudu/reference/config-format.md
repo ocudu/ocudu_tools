@@ -7,8 +7,8 @@ defaults included, is the CONFIG echo in `gnb.log`
 
 ```bash
 grep -nE "^[ -]*X:" ocudu_gnb.yml                          # supplied
-awk '/\[CONFIG *\]/ && /configuration/ {f=1; next} f && /^[0-9]{4}-/ {exit} f' gnb.log \
-  | grep -nE "^[ -]*X:"                                     # effective: the untimestamped echo
+python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/ocudu_log_search.py gnb.log --config-echo \
+  | grep -nE "^[ -]*X:"                                     # effective
 ```
 
 ## Sections

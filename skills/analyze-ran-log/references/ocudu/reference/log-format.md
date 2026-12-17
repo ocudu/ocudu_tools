@@ -34,7 +34,8 @@ identifies the source revision (`../source-code.md` § Match the build). Then, a
 `config_level: debug`, the CONFIG echo: the **effective** config after defaults
 and merges, every key, body lines untimestamped, several hundred lines. It is not
 `ocudu_gnb.yml` (only the supplied keys). Skip it unless asked about an effective
-value; `ocudu_log_search.py` skips it by default (`--include-config-echo`).
+value; `ocudu_log_search.py` skips it by default (`--include-config-echo`), and
+`--config-echo` prints its body alone.
 
 ### End of file
 

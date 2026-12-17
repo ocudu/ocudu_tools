@@ -120,6 +120,55 @@ class OcuduLogSearchTest(unittest.TestCase):
         self.assertEqual(proc.stdout, "")
         self.assertIn("no entries match the filters", proc.stderr)
 
+    def test_config_echo_mode(self):
+        self.assertEqual(self.run_search("--config-echo"), "gnb_id: 411\ngnb_id_bit_length: 32\nran_node_name: ocudu01\n")
+
+
+# A reused ue=N, a CU-UP "UE created" with an index of its own, and a log ending mid-procedure.
+UNPAIRED_LOG = """\
+2026-07-27T15:45:01.000000 [CU-CP   ] [I] ue=0 c-rnti=0x4601: UE created
+2026-07-27T15:45:01.000100 [CU-UP   ] [I] ue=5: UE created
+2026-07-27T15:45:01.010000 [RRC     ] [I] ue=0 c-rnti=0x4601: Rx SRB1 DCCH UL rrcSetupComplete (120 B)
+2026-07-27T15:45:01.050000 [CU-CP   ] [I] ue=0: "Initial Context Setup Routine" finished successfully
+2026-07-27T15:45:02.000000 [CU-CP   ] [I] ue=0: "UE Removal Routine" finished successfully
+2026-07-27T15:45:03.000000 [CU-CP   ] [I] ue=0 c-rnti=0x4602: UE created
+2026-07-27T15:45:03.010000 [RRC     ] [I] ue=0 c-rnti=0x4602: Rx SRB1 DCCH UL rrcSetupComplete (120 B)
+2026-07-27T15:45:04.000000 [CU-CP   ] [I] ue=0 c-rnti=0x4603: UE created
+2026-07-27T15:45:04.010000 [RRC     ] [I] ue=0 c-rnti=0x4603: Rx SRB1 DCCH UL rrcSetupComplete (120 B)
+2026-07-27T15:45:04.050000 [CU-CP   ] [I] ue=0: "Initial Context Setup Routine" finished successfully
+"""
+
+
+class OcuduLogSearchUnpairedTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmpdir = tempfile.TemporaryDirectory()
+        (Path(cls.tmpdir.name) / "gnb.log").write_text(UNPAIRED_LOG)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmpdir.cleanup()
+
+    def run_script(self, *args: str) -> subprocess.CompletedProcess:
+        return subprocess.run([sys.executable, str(SCRIPT), self.tmpdir.name, *args], capture_output=True, text=True)
+
+    def test_release(self):
+        self.assertEqual(self.run_script("--unpaired", "release").stdout,
+                         "2026-07-27T15:45:03.000000 ue=0\n2026-07-27T15:45:04.000000 ue=0\n")
+
+    def test_ics(self):
+        self.assertEqual(self.run_script("--unpaired", "ics").stdout, "2026-07-27T15:45:03.010000 ue=0\n")
+
+    def test_no_config_echo(self):
+        proc = self.run_script("--config-echo")
+        self.assertEqual(proc.stdout, "")
+        self.assertIn("no CONFIG echo", proc.stderr)
+
+    def test_modes_reject_search_options(self):
+        proc = self.run_script("--unpaired", "ics", "--ue", "0")
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn("--ue", proc.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

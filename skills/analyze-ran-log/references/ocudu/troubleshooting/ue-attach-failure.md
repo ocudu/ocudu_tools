@@ -45,20 +45,15 @@ Msg4 scheduled and ACKed but no reply, or a break elsewhere → here.
 ## Multi-UE: which UEs missed ICS
 
 When the summary's `Initial Context Setup OK: K/N` has K < N, list each RRC
-setup complete (`<time> ue=N`) whose CU-CP `ue=N` got another setup complete, or
-the log ended, before its ICS finished. Anchor on the RRC setup, not
-`UE created`: handover, reestablishment and resume UEs run no ICS. `ue=` is
-reused, so compare per setup. `ocudu_log_search.py` stops at `--max-lines`, so
-use a raw grep:
+setup complete whose `ue=N` got another setup complete, or the log ended,
+before its ICS finished. It anchors on the RRC setup, not `UE created`:
+handover, reestablishment and resume UEs run no ICS.
 
 ```bash
 C=<cache-dir>; mkdir -p "$C"
-LC_ALL=C grep -aE '\[RRC +\] \[[ID]\] ue=[0-9]+ c-rnti=0x[0-9a-fA-F]+: (Rx (SRB[0-9]+ )?)?DCCH UL rrcSetupComplete\b|\[CU-CP +\] \[[ID]\] ue=[0-9]+: "Initial Context Setup Routine" finished successfully' gnb.log \
-  | awk '{ match($0, /ue=[0-9]+/); u = substr($0, RSTART, RLENGTH) }
-         /rrcSetupComplete/ { if (u in p) print p[u]; p[u] = $1 " " u; next }
-         { delete p[u] } END { for (u in p) print p[u] }' | sort > "$C/ocudu-missed-ics.txt"
+python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/ocudu_log_search.py gnb.log --unpaired ics > "$C/ocudu-missed-ics.txt"
 wc -l < "$C/ocudu-missed-ics.txt"
 ```
 
-The patterns are version-dependent: if it finds nothing while the summary shows
-a gap, loosen them against the log.
+Empty while the summary shows a gap: the log strings drifted from the
+script's; grep looser (`--layer CU-CP --pattern "Initial Context Setup"`).

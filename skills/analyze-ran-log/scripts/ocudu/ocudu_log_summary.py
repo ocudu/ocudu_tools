@@ -33,6 +33,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR.parent / "_lib"))
 
 from parsers.log import config, console, metrics_json, summary  # noqa: E402
+from parsers.log.unpaired import ICS_DONE_RE, RRC_SETUP_COMPLETE_RE  # noqa: E402
 from parsers.log.run import CONFIG_GLOB, primary_log_in, resolve_run_dir, test_dirs  # noqa: E402
 
 # Log level options in display order.
@@ -51,10 +52,6 @@ QUIET_LEVELS = ("none", "error", "warning")
 # the start and stop lines of the metrics workers.
 _VERBOSE_RE = re.compile(r"\[(RRC|NGAP|CU-CP|CU-CP-E1)\s*\] \[[ID]\] ")
 _METRICS_ROW_RE = re.compile(r"\d \[METRICS\s*\] (?!\[[A-Z]\] )")
-# RRCSetupComplete of a UE, as RRC logs it at info or debug, not its JSON entry at debug.
-_RRC_SETUP_COMPLETE_RE = re.compile(
-    r"\[RRC\s*\] \[[ID]\] ue=(\d+) c-rnti=0x\w+: (?:Rx (?:SRB\d+ )?)?DCCH UL rrcSetupComplete\b")
-_ICS_DONE_RE = re.compile(r"\[CU-CP\s*\] \[[ID]\] ue=(\d+)\b.*\"Initial Context Setup Routine\" finished successfully")
 # Loggers listed by the warning and error anomalies, and characters kept of the messages of anomalies.
 TOP_LOGGERS = 5
 LINE_CHARS = 100
@@ -145,10 +142,10 @@ def parse_gnb_log(gnb_log: Path, planes: list[str] = ()) -> dict:
                 rows["metrics_rows"] += 1
                 if raw.startswith("Scheduler ", m.end()):
                     rows["last_metrics"] = raw[m.end() :].rstrip("\r\n")
-            elif "rrcSetupComplete" in raw and (m := _RRC_SETUP_COMPLETE_RE.search(raw)):
+            elif "rrcSetupComplete" in raw and (m := RRC_SETUP_COMPLETE_RE.search(raw)):
                 rows["rrc_setups"] += 1
                 pending.add(m.group(1))
-            elif "Initial Context Setup Routine" in raw and (m := _ICS_DONE_RE.search(raw)):
+            elif "Initial Context Setup Routine" in raw and (m := ICS_DONE_RE.search(raw)):
                 if m.group(1) in pending:
                     pending.discard(m.group(1))
                     rows["ics_of_setups"] += 1

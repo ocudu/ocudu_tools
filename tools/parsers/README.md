@@ -8,7 +8,7 @@ Standard-library only, so it can be imported by visualization or analysis tools 
 
 | Subpackage    | Artifact                                                      |
 |---------------|---------------------------------------------------------------|
-| `parsers.log` | The text outputs of OCUDU applications: log line preamble, `METRICS` lines, events, the configuration echo, entry search, UE procedure stage latencies and a log summary; and the console output (`stdout.log`), `metrics.json` and the files of a run directory. |
+| `parsers.log` | The text outputs of OCUDU applications: log line preamble, `METRICS` lines, events, the configuration echo, entry search, UE procedure stage latencies, UE procedures left unfinished and a log summary; and the console output (`stdout.log`), `metrics.json` and the files of a run directory. |
 | `parsers.pcap` | The pcaps of a run (`mac`, `rlc`, `f1ap`, `e1ap`, `ngap`), through `tshark`: UE identifiers, F1AP messages with their RRC and NAS messages, NGAP procedures, overviews and a merged timeline. |
 | `parsers.ran` | 3GPP knowledge shared by the artifacts: NGAP, F1AP and E1AP procedure codes, NAS and RRC message types. |
 | `parsers.schedtrace` | Scheduler event traces (`schedtrace_cell<N>.bin`): the FlatBuffers cell events of the OCUDU scheduler, per slot its inputs and decisions. |

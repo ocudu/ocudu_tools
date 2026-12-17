@@ -50,7 +50,8 @@ Alternations, kept out of the table since a pipe there splits the cell:
 
 **YAML/config questions**: read both the YAML (what was supplied; repeated keys,
 last wins: `reference/config-format.md` § Multi-document gotcha) and the CONFIG
-echo in `gnb.log` (the effective value). Report both when they differ.
+echo in `gnb.log` (the effective value; `ocudu_log_search.py --config-echo`).
+Report both when they differ.
 
 **Metrics questions** ("max throughput", "MCS of UE X", "late HARQs"): query
 the `[METRICS]` lines; values normalized (times `us`, bitrates `bps`), large logs

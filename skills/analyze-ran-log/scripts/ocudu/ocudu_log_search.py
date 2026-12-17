@@ -47,6 +47,16 @@ Options:
                         default — it's the user's `ocudu_gnb.yml` plus
                         defaults, and adds no signal beyond the YAML).
 
+Modes, instead of the search (the filters above do not apply):
+  --config-echo         Print the CONFIG echo body: the effective configuration,
+                        defaults included when the config level is debug.
+  --unpaired release|ics
+                        Print `<time> ue=N` of each start without a finish of
+                        its ue=N before the index is reused or the log ends,
+                        complete (no cap): `release`, CU-CP UEs created and
+                        never removed; `ics`, RRC setups without Initial
+                        Context Setup. By parsers.log.unpaired.
+
 Examples:
   # All RRC messages
   python3 ocudu_log_search.py gnb.log --layer RRC
@@ -63,6 +73,9 @@ Examples:
 
   # Errors and warnings across the run
   python3 ocudu_log_search.py gnb.log --level "E|W"
+
+  # Effective value of an option
+  python3 ocudu_log_search.py gnb.log --config-echo | grep -nE "^[ -]*pci:"
 """
 
 from __future__ import annotations
@@ -75,7 +88,11 @@ from pathlib import Path
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR.parent / "_lib"))
 
-from parsers.log import run, search as log_search  # noqa: E402
+from parsers.log import config, run, search as log_search, unpaired  # noqa: E402
+
+
+# Options of the search, which the modes reject.
+FILTER_OPTIONS = ("layer", "level", "ue", "rnti", "pci", "after", "before", "pattern", "count", "include_config_echo")
 
 
 def parse_args(argv=None):
@@ -97,11 +114,41 @@ def parse_args(argv=None):
                     help="Max output lines before truncation (default: 200)")
     ap.add_argument("--include-config-echo", action="store_true",
                     help="Include the CONFIG echo at the top of the file")
-    return ap.parse_args(argv)
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--config-echo", action="store_true", help="Print the CONFIG echo body only")
+    mode.add_argument("--unpaired", choices=sorted(unpaired.PAIRINGS),
+                      help="Print each start without a finish of its ue=N before reuse or the log end")
+    args = ap.parse_args(argv)
+    if args.config_echo or args.unpaired:
+        used = [f"--{name.replace('_', '-')}" for name in FILTER_OPTIONS if getattr(args, name)]
+        if used:
+            ap.error(f"--config-echo and --unpaired take no search option: {', '.join(used)}")
+    return args
+
+
+def print_config_echo(log_path: Path) -> None:
+    with open(log_path, encoding="utf-8", errors="replace") as f:
+        echo = config.extract_echo(f)
+    if echo is None:
+        print("no CONFIG echo in the log: config_level is below info", file=sys.stderr)
+        return
+    print(echo[0], end="")
+
+
+def print_unpaired(log_path: Path, name: str) -> None:
+    with open(log_path, encoding="utf-8", errors="replace") as f:
+        for ts, ue in unpaired.unpaired(f, unpaired.PAIRINGS[name]):
+            print(f"{ts} ue={ue}")
 
 
 def search(args):
     log_path = run.find_log(args.path)
+    if args.config_echo:
+        print_config_echo(log_path)
+        return
+    if args.unpaired:
+        print_unpaired(log_path, args.unpaired)
+        return
     flt = log_search.Filter(layer=args.layer, level=args.level, ue=args.ue, rnti=args.rnti, pci=args.pci,
                             after=args.after, before=args.before, pattern=args.pattern)
     with open(log_path, encoding="utf-8", errors="replace") as f:
