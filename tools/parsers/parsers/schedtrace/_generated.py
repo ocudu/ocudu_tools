@@ -56,15 +56,15 @@ def _union_vector(buf, types_at, values_at, members):
         out.append(_union(buf, values_at + 4 * i, kind, members) if kind else None)
     return out
 
-SCHEMA_HASH = "d13921bf29278f4ad93bed4d9c6722eeb7e30540cf96efa0050718dab86e4fb4"
-FORMAT_VERSION = (2, 1)
+SCHEMA_HASH = "697ccb09ae3d03afa20a5e2631dd3f46012f9dc252b7bd9827986859eb0c8190"
+FORMAT_VERSION = (2, 2)
 
 _ENUM_CyclicPrefix = {0: 'Normal', 1: 'Extended'}
 _ENUM_SubcarrierSpacing = {0: 'Khz15', 1: 'Khz30', 2: 'Khz60', 3: 'Khz120', 4: 'Khz240'}
 _ENUM_HarqAckReportStatus = {0: 'Nack', 1: 'Ack', 2: 'Dtx'}
 _ENUM_CrcStatus = {0: 'Ok', 1: 'Ko', 2: 'Dtx'}
 _ENUM_FileFormatVersionMajor = {2: 'Value'}
-_ENUM_FileFormatVersionMinor = {1: 'Value'}
+_ENUM_FileFormatVersionMinor = {2: 'Value'}
 _s_bool = struct.Struct("<?").unpack_from
 _s_u8 = struct.Struct("<B").unpack_from
 _s_u16 = struct.Struct("<H").unpack_from
@@ -75,6 +75,7 @@ _STRUCT_CrbInterval = struct.Struct("<HH")
 _STRUCT_BwpConfiguration = struct.Struct("<BBHH")
 _STRUCT_RachPreamble = struct.Struct("<B1xH4xq")
 _STRUCT_PdschCodeword = struct.Struct("<BB2xI?3x")
+_STRUCT_TaCmd = struct.Struct("<BB")
 _STRUCT_RarUlGrant = struct.Struct("<HB1xHB?HBb?BBB")
 _STRUCT_PagingUe = struct.Struct("<Q?7x")
 _STRUCT_Ssb = struct.Struct("<B1xHHBB")
@@ -118,6 +119,14 @@ def _build_PdschCodeword(v):
 
 def _struct_PdschCodeword(buf, at):
     return _build_PdschCodeword(_STRUCT_PdschCodeword.unpack_from(buf, at))
+
+
+def _build_TaCmd(v):
+    return {"tag_id": v[0], "ta_cmd": v[1]}
+
+
+def _struct_TaCmd(buf, at):
+    return _build_TaCmd(_STRUCT_TaCmd.unpack_from(buf, at))
 
 
 def _build_RarUlGrant(v):
@@ -776,7 +785,7 @@ def _table_Pusch(buf, pos):
 def _table_Pdsch(buf, pos):
     vt = pos - _i32(buf, pos)[0]
     n = (_u16(buf, vt)[0] - 4) >> 1
-    vo = _VTABLES[10](buf, vt + 4) if n >= 10 else _VTABLES[n](buf, vt + 4) + (0,) * (10 - n)
+    vo = _VTABLES[11](buf, vt + 4) if n >= 11 else _VTABLES[n](buf, vt + 4) + (0,) * (11 - n)
     o = vo[0]
     v0 = _s_u16(buf, pos + o)[0] if o else 0
     o = vo[2]
@@ -801,6 +810,8 @@ def _table_Pdsch(buf, pos):
     v7 = buf[pos + o] if o else 0
     o = vo[9]
     v8 = buf[pos + o] if o else 0
+    o = vo[10]
+    v9 = _structs(buf, pos + o + _u32(buf, pos + o)[0], 2, _STRUCT_TaCmd.iter_unpack, _build_TaCmd) if o else None
     return {
         "rnti": v0,
         "rbs": v1,
@@ -811,6 +822,7 @@ def _table_Pdsch(buf, pos):
         "ue_index": v6,
         "nof_retxs": v7,
         "k1": v8,
+        "ta_cmds": v9,
     }
 
 

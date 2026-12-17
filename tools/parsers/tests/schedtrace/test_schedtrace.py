@@ -77,6 +77,7 @@ class SchedtraceTest(unittest.TestCase):
         self.assertEqual((crc["type"], crc["status"], crc["ul_sinr_db"], crc["time_advance"]), ("CrcEvent", "Ko", 12.5, None))
         decision = slot["decision"]
         self.assertEqual(decision["ue_pdschs"][0]["rbs"], {"type": "VrbBitmapAlloc", "nof_vrbs": 52, "bitmap": [(1 << 34) - 1]})
+        self.assertEqual(decision["ue_pdschs"][0]["ta_cmds"], [{"tag_id": 0, "ta_cmd": 33}])
         self.assertEqual(decision["rar_pdschs"][0]["grants"][0]["tpc"], -1)
         self.assertIsNone(decision["ul_pdcchs"])
 
