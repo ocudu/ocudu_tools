@@ -19,6 +19,7 @@ Exit 0 when clean, 1 otherwise. stdlib only.
 
 from __future__ import annotations
 
+import os
 import re
 import sys
 from pathlib import Path
@@ -38,6 +39,11 @@ SKILL_DIR_PATH = re.compile(r"\$\{CLAUDE_SKILL_DIR\}/([A-Za-z0-9_./-]+)")
 DEAD_NAMES = ("ran-log-reference", "ran-sherlog", "analyze-pcap", "RAN_LOG_REF_DIR")
 # Legacy env var kept as a documented fallback; not a stale pointer.
 DEAD_NAME_ALLOW = ("RAN_LOG_REFERENCE_OCUDU_PATH",)
+# Bare file names that live outside the skill by design (other repos, the user's tree).
+BARE_NAME_ALLOW: tuple[str, ...] = ()
+# Skills whose docs form a reference tree, so a bare name must be one of its files.
+# Other skills name run-time outputs (summary.md, findings.md) the same way.
+BARE_CHECK_SKILLS = ("analyze-ran-log",)
 
 FENCE = re.compile(r"^```.*?^```", re.MULTILINE | re.DOTALL)
 CODE_SPAN = re.compile(r"`[^`\n]*`")
@@ -209,6 +215,84 @@ def check_section_cites(md: Path, text: str) -> None:
                 break
 
 
+BARE_DOC = re.compile(r"`([A-Za-z0-9_.-]+\.md)`")
+BARE_PY = re.compile(r"`([A-Za-z0-9_]+\.py)`")
+SCRIPT_REL = re.compile(r"(?<![\w/}])(scripts/[A-Za-z0-9_-]+/[A-Za-z0-9_]+\.py)")
+# A § not right after a backticked doc: names a section of this doc or another
+# doc of the skill.
+BARE_SECTION = re.compile(r"(?<!\.md`)(?<!\.md` )§\s*([A-Za-z][^\n.,;:)`]*)")
+_skill_files: dict[Path, set[str]] = {}
+_skill_heads: dict[Path, set[str]] = {}
+
+
+def _files_of(skill: Path) -> set[str]:
+    """File names under skill/, following the scripts/_lib symlink."""
+    if skill not in _skill_files:
+        names: set[str] = set()
+        for root, _dirs, files in os.walk(skill, followlinks=True):
+            if "__pycache__" not in root:
+                names.update(files)
+        _skill_files[skill] = names
+    return _skill_files[skill]
+
+
+def _heads_of(skill: Path) -> set[str]:
+    if skill not in _skill_heads:
+        heads: set[str] = set()
+        for md in skill.rglob("*.md"):
+            heads |= _headings(md)
+        _skill_heads[skill] = heads
+    return _skill_heads[skill]
+
+
+def check_bare_names(md: Path, text: str) -> None:
+    """Bare `name.md` / `name.py` must name a file of the skill or the repo root."""
+    skill = owning_skill(md)
+    if skill is None or skill.name not in BARE_CHECK_SKILLS:
+        return
+    names = _files_of(skill)
+    prose = strip_fences(text)
+    for regex in (BARE_DOC, BARE_PY):
+        for m in regex.finditer(prose):
+            name = m.group(1)
+            if name in names or (REPO / name).exists() or name in BARE_NAME_ALLOW:
+                continue
+            errors.append(f"{rel(md)}: names {name}, which is not in the skill")
+    for m in SCRIPT_REL.finditer(prose):
+        if not (skill / m.group(1)).exists():
+            errors.append(f"{rel(md)}: {m.group(1)} does not exist")
+
+
+def _section_matches(section: str, heads: set[str]) -> bool:
+    """The capture can run past the heading into prose: match on a heading prefix."""
+    lead = " ".join(section.split()[:2])
+    for h in heads:
+        # A heading "Name — gloss" is cited by its name.
+        for c in {h, h.split(" — ")[0].strip()}:
+            if c and (section == c or section.startswith(c + " ") or c.startswith(section)
+                      or lead == " ".join(c.split()[:2])):
+                return True
+    return False
+
+
+def check_bare_sections(md: Path, text: str) -> None:
+    """A § without a doc in front must name a heading of this doc or the skill.
+
+    § followed by a number is a spec clause, not checked.
+    """
+    skill = owning_skill(md)
+    if skill is None or skill.name not in BARE_CHECK_SKILLS:
+        return
+    own = _headings(md)
+    for m in BARE_SECTION.finditer(strip_fences(text)):
+        section = m.group(1).strip().lower()
+        if not section or "<" in section:
+            continue
+        if _section_matches(section, own) or _section_matches(section, _heads_of(skill)):
+            continue
+        errors.append(f"{rel(md)}: § {m.group(1).strip()} -- no such heading in the skill")
+
+
 def main() -> int:
     if not SKILLS.is_dir():
         print(f"no skills/ dir at {SKILLS}", file=sys.stderr)
@@ -228,6 +312,8 @@ def main() -> int:
             check_layering(path, text)
             check_script_layering(path, text)
             check_section_cites(path, text)
+            check_bare_names(path, text)
+            check_bare_sections(path, text)
 
     for path in (REPO / "README.md", REPO / ".claude-plugin" / "marketplace.json"):
         if path.exists():

@@ -15,7 +15,7 @@ ordinary analysis it is not needed.
   fix goes there, following the README in the repo's `tools/parsers/`.
 - Two co-edits outside the skill: a change under `skills/` also bumps
   `CI_BOX_VERSION` in the repo's `tools/ci_box/ci/version.yml` (the ci-box image
-  ships the skills), and a change to the § Layering rules updates the repo's
+  ships the skills), and a change to § Layering updates the repo's
   `scripts/check_skill_links.py` in the same change.
 - Everything else in the repo and the user's project stays as it is.
 - Leave edits as working-tree diffs for the user to review: no `git add`,
