@@ -25,6 +25,7 @@ Most specific first; prefer a row whose signal you can point at.
 | UE released unexpectedly, release stuck | `troubleshooting/ue-release-issues.md` |
 | UE never attached, or Initial Context Setup not finished | `troubleshooting/ue-attach-failure.md` |
 | Attached but no data, DRB never up | `troubleshooting/no-user-plane.md` |
+| UL KOs at PUSCH noise level, PUCCH healthy, SRs then RAs | `troubleshooting/harq-ko-bler.md` § UE not transmitting |
 | High DL/UL KOs / BLER | `troubleshooting/harq-ko-bler.md` |
 | Low throughput, late HARQs, failed PDCCH, BLER normal | `troubleshooting/throughput-degradation.md` |
 

@@ -57,6 +57,7 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/schedtrace_harq.py <trace or run dir> 
 | Attach (after `ue_create` / Msg4) | Msg4 / contention, CSI not yet valid, RA collisions | `msg3_nok`, PRACH, `ue-attach-failure.md` |
 | Steady state | Real link (noisy channel only) or overload; in an ideal channel a scheduler / HARQ bug | regime; `throughput-degradation.md` |
 | Release (before `ue_rem`) | Teardown feedback race under UL load | § Release-phase KOs |
+| UL, with PUCCH still healthy | UE not transmitting on its grants | § UE not transmitting |
 
 ## Misattributions
 
@@ -89,3 +90,44 @@ scheduler** (correlates with failed UCI allocations and large
   rides an F1AP UE context release command (`f1ap.pcap`).
 - Decisive check: per released UE, RLC-ACKed or not vs release order. Failures
   cluster in the earliest releases (peak backlog) and vanish as it drains.
+
+## UE not transmitting
+
+**Signature:** PUSCH `crc=KO` with the CRC's `rsrp_dbfs` at the noise floor,
+tens of dB below the UE's CRC OKs, and `snr` below about -15 dB, while
+`metrics.json` `pucch_snr_db` stays above about 10 dB and SRs keep arriving. The
+UE is alive on PUCCH but did not transmit on the grant: a UE TX or DCI
+reception question, not gNB decoding or link quality. Compare against the CRC
+OKs of the same UE:
+
+```bash
+python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/schedtrace_ue_metrics.py <trace or run dir> --grants crc --rnti 0x4601
+python3 ${CLAUDE_SKILL_DIR}/scripts/ocudu/schedtrace_ue_metrics.py <trace or run dir> --rnti 0x4601 --period 0.01
+```
+
+**Cascade that follows:** the UE keeps sending SRs while ignoring the grants.
+When SR_COUNTER reaches `sr-TransMax` (after about `sr_trans_max` × SR period),
+TS 38.321 §5.4.4 has the MAC "notify RRC to release PUCCH for all Serving
+Cells", release SRS, clear configured grants and "initiate a Random Access
+procedure (see clause 5.1) on the SpCell and cancel all pending SRs". So
+`pucch_snr_db` collapses and `nof_pucch_f2f3f4_invalid_csis` rises, and every
+later SR becomes a RA: RARs with fresh TC-RNTIs every few tens of ms, of which
+only the C-RNTI contention-resolution grant gets a PUSCH. If those grants are
+ignored too, RA fails and the UE declares RLF and reestablishes; its RLF report,
+when retrieved, says `rlf-Cause` `randomAccessProblem` with `contentionDetected`
+(TS 38.331).
+
+**Rule out the gNB side:**
+
+- Identical grant: the most decisive check. Find a grant with the same DCI
+  format, search space, VRBs, MCS and k2 that got a CRC OK shortly before the
+  first KO (`schedtrace_harq.py --rnti <R> --dir ul --slot <S.s>`).
+- NDI continuity per HARQ process across the KO window.
+- TA: `timeAlignmentTimer` in the RRC Setup CellGroupConfig, and the TA
+  commands in the schedtrace (format 2.2 or later).
+- Closed-loop PUSCH power control: `enable_cl_loop_pw_control` in the CONFIG
+  echo; when false, every TPC is 0 dB.
+
+**What gNB artifacts cannot settle:** whether the UE missed the DCI or decoded
+it and dropped the PUSCH. Only UE modem logs answer that; say so in the
+diagnosis instead of asking for more gNB logs.
